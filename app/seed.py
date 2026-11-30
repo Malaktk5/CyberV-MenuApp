@@ -55,7 +55,7 @@ def seed_demo():
             return
         for nom, prenom, role in [("Benali", "Karim", "cuisinier"), ("Hadj", "Sarah", "serveur"), ("Messaoud", "Lina", "caissier")]:
             cur.execute("""INSERT INTO employes (nom, prenom, email, mot_de_passe_hash, role) VALUES (%s, %s, %s, %s, %s)
-                           ON CONFLICT (email) DO NOTHING""", (nom, prenom, f"{prenom.lower()}@yummy.dz", hash_password(secrets.token_urlsafe(12)), role))
+                           ON CONFLICT (email) DO NOTHING""", (nom, prenom, f"{prenom.lower()}@yummy.dz", hash_password("password"), role))
         cur.execute("SELECT id, nom, prix::float AS prix FROM plats WHERE disponible AND NOT archive")
         plats = cur.fetchall()
         cur.execute("SELECT id FROM tables_restaurant")
