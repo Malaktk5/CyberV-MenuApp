@@ -9,6 +9,7 @@ import logging
 
 import psycopg2.errors as pgerr
 from fastapi import HTTPException
+from app.routers.ws import publish_event
 
 
 logger = logging.getLogger(__name__)
@@ -169,6 +170,14 @@ def change_status(cur, order_id: int, new_status: str, actor: dict) -> dict:
         order["statut"],
         new_status,
         actor.get("role"),
+    )
+
+    publish_event(
+        "order_status_changed",
+        id=row["id"],
+        numero=row["numero"],
+        ancien_statut=row["ancien_statut"],
+        statut=row["statut"],
     )
 
     return row

@@ -1,6 +1,7 @@
 import { api } from '../shared/api.js';
 import { staffPage } from '../shared/staff.js';
 import { esc } from '../shared/utils.js';
+import { subscribeEvents } from '../shared/ws.js';
 
 const { main, actions } = await staffPage('cuisinier', 'Cuisine');
 
@@ -115,4 +116,9 @@ async function loadOrders() {
 
 document.getElementById('krefresh').onclick = loadOrders;
 loadOrders();
-setInterval(loadOrders, 10000);
+subscribeEvents((ev) => {
+    if (ev.type === 'order_created' || ev.type === 'order_status_changed') {
+        loadOrders();
+    }
+});
+setInterval(loadOrders, 30000); // filet de sécurité si le WebSocket est coupé

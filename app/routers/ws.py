@@ -1,6 +1,8 @@
 import asyncio
+import json
 import os
 
+import redis as sync_redis
 import redis.asyncio as aioredis
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from fastapi.responses import HTMLResponse
@@ -8,6 +10,26 @@ from fastapi.responses import HTMLResponse
 router = APIRouter()
 
 CHANNEL = "ws:broadcast"
+
+
+def publish_event(event_type: str, **data) -> None:
+    """Publie un événement JSON sur Redis Pub/Sub pour tous les clients WebSocket.
+
+    Best-effort : si Redis est indisponible, on ne bloque pas la commande.
+    """
+    payload = json.dumps({"type": event_type, **data}, ensure_ascii=False)
+    client = sync_redis.Redis.from_url(
+        os.getenv("REDIS_URL", "redis://localhost:6379"),
+        decode_responses=True,
+        socket_connect_timeout=0.5,
+        socket_timeout=0.5,
+    )
+    try:
+        client.publish(CHANNEL, payload)
+    except Exception:
+        pass
+    finally:
+        client.close()
 
 
 @router.websocket("/ws")
