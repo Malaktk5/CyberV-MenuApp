@@ -10,6 +10,7 @@ import psycopg2.errors as pgerr
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 from app.db import cursor
+from app.routers.ws import publish_event
 
 router = APIRouter(prefix="/api", tags=["commandes"])
 RATE = int(os.getenv("ORDER_RATE_LIMIT", "10"))  # commandes max par minute et par adresse IP
@@ -96,6 +97,7 @@ def creer_commande(b: CommandeIn, request: Request):
                         (sous, sous, paiement, cmd["id"]))
     except pgerr.RaiseException as e:  # règles des triggers SQL
         raise HTTPException(409, e.diag.message_primary or "Commande refusée")
+    publish_event("order_created", numero=cmd["numero"], mode=b.mode, statut="recue")
     return {"numero": cmd["numero"], "suivi_token": cmd["suivi_token"], "statut": "recue", "mode": b.mode,
             "paiement_mode": b.paiement_mode, "paiement_statut": paiement, "sous_total": float(sous), "total": float(sous)}
 

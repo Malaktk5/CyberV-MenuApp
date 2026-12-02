@@ -1,4 +1,5 @@
 import { da, esc } from '../shared/utils.js';
+import { subscribeEvents } from '../shared/ws.js';
 
 const trackingToken = new URLSearchParams(location.search).get('t') || '';
 const trackingBox = document.getElementById('box');
@@ -217,4 +218,15 @@ async function loadTrackingPage() {
 }
 
 loadTrackingPage();
+
+const stopEvents = subscribeEvents((ev) => {
+    if (ev.type === 'order_status_changed' && !finished) {
+        if (refreshTimer) {
+            window.clearTimeout(refreshTimer);
+            refreshTimer = null;
+        }
+        loadTrackingPage();
+    }
+    if (finished) stopEvents();
+});
 
