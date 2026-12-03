@@ -76,10 +76,21 @@
 }
 
 .tracking-card {
-    padding: 1.4rem;
+    display: block;
+    padding: 1.6rem;
+}
+
+.tracking-card:hover {
+    transform: none;
+    border-color: var(--line);
+    box-shadow: var(--shadow);
 }
 
 .tracking-total {
+    margin-top: 0.7rem;
+    padding-top: 0.7rem;
+    border-top: 2px solid var(--line);
+    border-bottom: none;
     font-size: 1.15rem;
 }
 
