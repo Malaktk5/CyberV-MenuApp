@@ -5,8 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Connexion · Yummy</title>
 
-    <link rel="stylesheet" href="/assets/css/base.css?v=9">
-    <link rel="stylesheet" href="/assets/css/public.css?v=9">
+    <link rel="stylesheet" href="/assets/css/base.css?v=13">
+    <link rel="stylesheet" href="/assets/css/public.css?v=13">
     <style>
         body.login-page {
             min-height: 100vh;
@@ -77,7 +77,14 @@
 <body class="login-page">
     <header class="top">
         <a href="/"><img class="logo" src="/assets/img/logo.png" alt="Yummy"></a>
-        <nav><a class="staff" href="/">← Retour au menu</a></nav>
+        <nav>
+            <a class="staff" href="/" aria-label="Retour au menu" title="Retour au menu">
+                <svg class="staff-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true">
+                    <path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/>
+                </svg>
+                <span class="staff-label">← Retour au menu</span>
+            </a>
+        </nav>
     </header>
 
     <form class="login-card" id="f">

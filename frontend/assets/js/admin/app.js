@@ -43,6 +43,22 @@ $('#out').onclick = async () => {
     location.href = '/admin/login.html';
 };
 
+const adminSide = $('#adminSide');
+const sideToggle = $('#sideToggle');
+if (adminSide && sideToggle) {
+    sideToggle.onclick = () => {
+        const open = adminSide.classList.toggle('open');
+        sideToggle.setAttribute('aria-expanded', String(open));
+    };
+
+    document.querySelectorAll('.side .nav').forEach((link) => {
+        link.addEventListener('click', () => {
+            adminSide.classList.remove('open');
+            sideToggle.setAttribute('aria-expanded', 'false');
+        });
+    });
+}
+
 window.addEventListener('hashchange', route);
 route();
 

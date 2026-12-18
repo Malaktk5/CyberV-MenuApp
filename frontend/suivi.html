@@ -9,15 +9,22 @@
         href="https://fonts.googleapis.com/css2?family=Quicksand:wght@500;600;700&display=swap"
         rel="stylesheet"
     >
-    <link rel="stylesheet" href="/assets/css/base.css">
-    <link rel="stylesheet" href="/assets/css/public.css">
-    <link rel="stylesheet" href="/assets/css/tracking.css">
+    <link rel="stylesheet" href="/assets/css/base.css?v=13">
+    <link rel="stylesheet" href="/assets/css/public.css?v=13">
+    <link rel="stylesheet" href="/assets/css/tracking.css?v=13">
 </head>
 
 <body>
     <header class="top">
         <a href="/"><img class="logo" src="/assets/img/logo.png" alt="Yummy"></a>
-        <nav><a href="/#menu">Menu</a></nav>
+        <nav>
+            <a class="staff" href="/" aria-label="Retour au menu" title="Retour au menu">
+                <svg class="staff-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true">
+                    <path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/>
+                </svg>
+                <span class="staff-label">← Retour au menu</span>
+            </a>
+        </nav>
     </header>
 
     <main class="wrap">
