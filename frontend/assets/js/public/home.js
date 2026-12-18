@@ -139,17 +139,41 @@ if (mobileMenuBtn && mobileDrawer) {
 
 initCart();
 
-try {
-    const saved = JSON.parse(localStorage.getItem('yummy_last_order') || 'null');
-    if (saved?.suivi_token) {
-        const trackUrl = `/suivi.html?t=${encodeURIComponent(saved.suivi_token)}`;
-        const bar = $('#activeOrderBar');
-        const link = $('#activeOrderLink');
-        const num = $('#activeOrderNum');
-        const mobileLink = $('#mobileTrackLink');
+const FINAL_STATUSES = new Set(['servie', 'annulee', 'remboursee']);
 
+async function refreshActiveOrderBar() {
+    const bar = $('#activeOrderBar');
+    const link = $('#activeOrderLink');
+    const num = $('#activeOrderNum');
+    const mobileLink = $('#mobileTrackLink');
+
+    let saved = null;
+    try {
+        saved = JSON.parse(localStorage.getItem('yummy_last_order') || 'null');
+    } catch {
+        saved = null;
+    }
+
+    if (!saved?.suivi_token) {
+        if (bar) bar.hidden = true;
+        if (mobileLink) mobileLink.hidden = true;
+        return;
+    }
+
+    try {
+        const res = await fetch(`/api/commandes/suivi/${encodeURIComponent(saved.suivi_token)}`);
+        if (!res.ok) throw new Error('not found');
+        const order = await res.json();
+        if (FINAL_STATUSES.has(order.statut)) {
+            localStorage.removeItem('yummy_last_order');
+            if (bar) bar.hidden = true;
+            if (mobileLink) mobileLink.hidden = true;
+            return;
+        }
+
+        const trackUrl = `/suivi.html?t=${encodeURIComponent(saved.suivi_token)}`;
         if (bar && link && num) {
-            num.textContent = saved.numero || '';
+            num.textContent = order.numero || saved.numero || '';
             link.href = trackUrl;
             bar.hidden = false;
         }
@@ -157,10 +181,15 @@ try {
             mobileLink.href = trackUrl;
             mobileLink.hidden = false;
         }
+    } catch {
+        localStorage.removeItem('yummy_last_order');
+        if (bar) bar.hidden = true;
+        if (mobileLink) mobileLink.hidden = true;
     }
-} catch {
-    // Ignore invalid storage.
 }
+
+refreshActiveOrderBar();
+window.addEventListener('pageshow', refreshActiveOrderBar);
 
 fetch('/api/menu')
     .then((response) => response.json())
