@@ -7,16 +7,29 @@
     <title>Administration · Yummy</title>
 
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Playfair+Display:wght@700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/assets/css/base.css?v=9">
-    <link rel="stylesheet" href="/assets/css/admin.css?v=9">
+    <link rel="stylesheet" href="/assets/css/base.css?v=13">
+    <link rel="stylesheet" href="/assets/css/admin.css?v=13">
 </head>
 
 <body>
     <div class="app">
-        <aside class="side">
-            <div class="side-brand">
-                <img class="logo" src="/assets/img/logo.png" alt="Yummy">
-                <span class="side-role">Espace Gérant</span>
+        <aside class="side" id="adminSide">
+            <div class="side-top">
+                <div class="side-brand">
+                    <img class="logo" src="/assets/img/logo.png" alt="Yummy">
+                    <span class="side-role">Espace Gérant</span>
+                </div>
+                <button
+                    class="side-toggle"
+                    id="sideToggle"
+                    type="button"
+                    aria-label="Ouvrir le menu"
+                    aria-expanded="false"
+                >
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true">
+                        <path d="M3 6h18v2H3V6zm0 5h18v2H3v-2zm0 5h18v2H3v-2z"/>
+                    </svg>
+                </button>
             </div>
 
             <nav class="side-nav">
@@ -41,7 +54,7 @@
     </div>
 
     <dialog id="dlg"></dialog>
-    <script type="module" src="/assets/js/admin/app.js?v=9"></script>
+    <script type="module" src="/assets/js/admin/app.js?v=13"></script>
 </body>
 
 </html>

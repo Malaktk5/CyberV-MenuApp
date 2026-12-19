@@ -123,6 +123,15 @@ function startConfirmationWaitTime(dialog, trackingToken) {
 /* ------------------------------------------------------------------ */
 
 function showConfirmation(order) {
+    try {
+        localStorage.setItem('yummy_last_order', JSON.stringify({
+            numero: order.numero,
+            suivi_token: order.suivi_token,
+        }));
+    } catch {
+        // Ignore storage errors in private mode.
+    }
+
     const dialog = $('#confirm');
 
     dialog.innerHTML = `

@@ -34,7 +34,12 @@ function dishCard(dish) {
                 <div class="card-footer">
                     <span class="price">${da(dish.prix)}</span>
                     ${dish.disponible
-                        ? `<button class="add-to-cart" data-add="${dish.id}">Ajouter au panier</button>`
+                        ? `<button class="add-to-cart" data-add="${dish.id}" aria-label="Ajouter ${esc(dish.nom)} au panier">
+                               <span class="add-label">Ajouter au panier</span>
+                               <svg class="add-short" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true">
+                                   <path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/>
+                               </svg>
+                           </button>`
                         : ''}
                 </div>
             </div>
@@ -96,12 +101,95 @@ $('#category-filter').onchange = (event) => {
     drawMenu();
 };
 
-$('#search').oninput = (event) => {
-    searchQuery = normalize(event.target.value.trim());
+function applySearch(value) {
+    searchQuery = normalize(value.trim());
     drawMenu();
+}
+
+$('#search').oninput = (event) => {
+    const mobileSearch = $('#mobileSearch');
+    if (mobileSearch) mobileSearch.value = event.target.value;
+    applySearch(event.target.value);
 };
 
+const mobileSearch = $('#mobileSearch');
+if (mobileSearch) {
+    mobileSearch.oninput = (event) => {
+        $('#search').value = event.target.value;
+        applySearch(event.target.value);
+    };
+}
+
+const mobileMenuBtn = $('#mobileMenuBtn');
+const mobileDrawer = $('#mobileDrawer');
+if (mobileMenuBtn && mobileDrawer) {
+    mobileMenuBtn.onclick = () => {
+        const opening = mobileDrawer.hidden;
+        mobileDrawer.hidden = !opening;
+        mobileMenuBtn.setAttribute('aria-expanded', String(opening));
+    };
+
+    mobileDrawer.querySelectorAll('a').forEach((link) => {
+        link.onclick = () => {
+            mobileDrawer.hidden = true;
+            mobileMenuBtn.setAttribute('aria-expanded', 'false');
+        };
+    });
+}
+
 initCart();
+
+const FINAL_STATUSES = new Set(['servie', 'annulee', 'remboursee']);
+
+async function refreshActiveOrderBar() {
+    const bar = $('#activeOrderBar');
+    const link = $('#activeOrderLink');
+    const num = $('#activeOrderNum');
+    const mobileLink = $('#mobileTrackLink');
+
+    let saved = null;
+    try {
+        saved = JSON.parse(localStorage.getItem('yummy_last_order') || 'null');
+    } catch {
+        saved = null;
+    }
+
+    if (!saved?.suivi_token) {
+        if (bar) bar.hidden = true;
+        if (mobileLink) mobileLink.hidden = true;
+        return;
+    }
+
+    try {
+        const res = await fetch(`/api/commandes/suivi/${encodeURIComponent(saved.suivi_token)}`);
+        if (!res.ok) throw new Error('not found');
+        const order = await res.json();
+        if (FINAL_STATUSES.has(order.statut)) {
+            localStorage.removeItem('yummy_last_order');
+            if (bar) bar.hidden = true;
+            if (mobileLink) mobileLink.hidden = true;
+            return;
+        }
+
+        const trackUrl = `/suivi.html?t=${encodeURIComponent(saved.suivi_token)}`;
+        if (bar && link && num) {
+            num.textContent = order.numero || saved.numero || '';
+            link.href = trackUrl;
+            bar.hidden = false;
+        }
+        if (mobileLink) {
+            mobileLink.href = trackUrl;
+            mobileLink.hidden = false;
+        }
+    } catch {
+        localStorage.removeItem('yummy_last_order');
+        if (bar) bar.hidden = true;
+        if (mobileLink) mobileLink.hidden = true;
+    }
+}
+
+refreshActiveOrderBar();
+window.addEventListener('pageshow', refreshActiveOrderBar);
 
 fetch('/api/menu')
     .then((response) => response.json())

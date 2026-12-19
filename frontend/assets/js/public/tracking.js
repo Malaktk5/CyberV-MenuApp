@@ -158,7 +158,12 @@ async function loadTrackingPage() {
                         ? 'Estimation indisponible pour le moment.'
                         : `Environ ${esc(waitTime)} min`}</span>
                 </div>`
-            : '';
+            : order.statut === 'recue'
+                ? `<div class="wait-time" role="status">
+                        <b>Temps de préparation estimé</b>
+                        <span>Disponible dès que la cuisine commence la préparation.</span>
+                    </div>`
+                : '';
 
         const cancelMarkup = order.statut === 'recue'
             ? `<div class="tracking-actions">
@@ -168,6 +173,32 @@ async function loadTrackingPage() {
                     <p class="muted" id="cancel-feedback" aria-live="polite"></p>
                 </div>`
             : '';
+
+        finished = FINAL_STATUSES.has(order.statut);
+
+        try {
+            if (finished) {
+                localStorage.removeItem('yummy_last_order');
+            } else {
+                localStorage.setItem('yummy_last_order', JSON.stringify({
+                    numero: order.numero,
+                    suivi_token: trackingToken,
+                }));
+            }
+        } catch {
+            // Ignore storage errors.
+        }
+
+        const footerMarkup = `
+            <div class="tracking-footer">
+                ${finished
+                    ? ''
+                    : `<button class="ghost sm" id="copy-tracking-link" type="button">
+                           Copier le lien de suivi
+                       </button>`}
+                <a class="btn sm" href="/">← Retour au menu</a>
+            </div>
+        `;
 
         trackingBox.innerHTML = `
             <h2>Commande ${esc(order.numero)}</h2>
@@ -192,13 +223,25 @@ async function loadTrackingPage() {
                 : ''}
 
             ${cancelMarkup}
+            ${footerMarkup}
         `;
 
         trackingBox.setAttribute('aria-busy', 'false');
         const cancelButton = trackingBox.querySelector('#cancel-order');
         cancelButton?.addEventListener('click', () => cancelOrder(cancelButton));
 
-        finished = FINAL_STATUSES.has(order.statut);
+        const copyButton = trackingBox.querySelector('#copy-tracking-link');
+        copyButton?.addEventListener('click', async () => {
+            try {
+                await navigator.clipboard.writeText(location.href);
+                copyButton.textContent = 'Lien copié ✓';
+                window.setTimeout(() => {
+                    copyButton.textContent = 'Copier le lien de suivi';
+                }, 2000);
+            } catch {
+                copyButton.textContent = 'Copiez l’URL ci-dessus';
+            }
+        });
     } catch (error) {
         trackingBox.setAttribute('aria-busy', 'false');
         trackingBox.innerHTML = `
