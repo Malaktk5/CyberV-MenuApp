@@ -35,6 +35,10 @@ function paymentLabel(order) {
         return 'Paiement en ligne remboursé';
     }
 
+    if (order.statut === 'annulee') {
+        return 'Aucun paiement à effectuer';
+    }
+
     if (order.paiement_mode === 'en_ligne') {
         return 'Payé par carte';
     }
@@ -85,7 +89,9 @@ async function requestJson(url, options = {}) {
     const data = await response.json().catch(() => null);
 
     if (!response.ok) {
-        throw new Error(data?.detail || `Erreur ${response.status}`);
+        const error = new Error(data?.detail || `Erreur ${response.status}`);
+        error.status = response.status;
+        throw error;
     }
 
     return data;
@@ -244,6 +250,15 @@ async function loadTrackingPage() {
         });
     } catch (error) {
         trackingBox.setAttribute('aria-busy', 'false');
+
+        // Temporary failure (network, server restarting): keep polling.
+        if (error.status !== 404 && error.status !== 422) {
+            if (!trackingBox.querySelector('h2')) {
+                trackingBox.innerHTML = '<p class="muted">Connexion impossible. Nouvelle tentative…</p>';
+            }
+            return;
+        }
+
         trackingBox.innerHTML = `
             <h2>Commande introuvable</h2>
             <p class="muted">${esc(error.message || 'Vérifiez le lien de suivi.')}</p>
