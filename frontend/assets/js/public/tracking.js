@@ -21,6 +21,7 @@ let refreshTimer = null;
 let loading = false;
 let cancelInProgress = false;
 let finished = false;
+let cancelError = '';
 
 function orderModeLabel(order) {
     if (order.mode === 'sur_place') {
@@ -123,7 +124,7 @@ async function cancelOrder(button) {
 
     cancelInProgress = true;
     button.disabled = true;
-    const feedback = trackingBox.querySelector('#cancel-feedback');
+    cancelError = '';
 
     try {
         await requestJson(
@@ -132,10 +133,11 @@ async function cancelOrder(button) {
         );
         await loadTrackingPage();
     } catch (error) {
-        if (feedback) {
-            feedback.textContent = error.message;
-        }
+        // Kept in a variable so that the next redraws do not erase it.
+        cancelError = error.message;
         button.disabled = false;
+        window.clearTimeout(refreshTimer);
+        await loadTrackingPage();
     } finally {
         cancelInProgress = false;
     }
@@ -229,6 +231,7 @@ async function loadTrackingPage() {
                 : ''}
 
             ${cancelMarkup}
+            ${cancelError ? `<p class="muted" role="alert">${esc(cancelError)}</p>` : ''}
             ${footerMarkup}
         `;
 
