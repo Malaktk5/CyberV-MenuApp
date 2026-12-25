@@ -21,6 +21,7 @@ let refreshTimer = null;
 let loading = false;
 let cancelInProgress = false;
 let finished = false;
+let cancelError = '';
 
 function orderModeLabel(order) {
     if (order.mode === 'sur_place') {
@@ -33,6 +34,10 @@ function orderModeLabel(order) {
 function paymentLabel(order) {
     if (order.paiement_statut === 'rembourse') {
         return 'Paiement en ligne remboursé';
+    }
+
+    if (order.statut === 'annulee') {
+        return 'Aucun paiement à effectuer';
     }
 
     if (order.paiement_mode === 'en_ligne') {
@@ -85,7 +90,9 @@ async function requestJson(url, options = {}) {
     const data = await response.json().catch(() => null);
 
     if (!response.ok) {
-        throw new Error(data?.detail || `Erreur ${response.status}`);
+        const error = new Error(data?.detail || `Erreur ${response.status}`);
+        error.status = response.status;
+        throw error;
     }
 
     return data;
@@ -117,7 +124,7 @@ async function cancelOrder(button) {
 
     cancelInProgress = true;
     button.disabled = true;
-    const feedback = trackingBox.querySelector('#cancel-feedback');
+    cancelError = '';
 
     try {
         await requestJson(
@@ -126,10 +133,11 @@ async function cancelOrder(button) {
         );
         await loadTrackingPage();
     } catch (error) {
-        if (feedback) {
-            feedback.textContent = error.message;
-        }
+        // Kept in a variable so that the next redraws do not erase it.
+        cancelError = error.message;
         button.disabled = false;
+        window.clearTimeout(refreshTimer);
+        await loadTrackingPage();
     } finally {
         cancelInProgress = false;
     }
@@ -223,6 +231,7 @@ async function loadTrackingPage() {
                 : ''}
 
             ${cancelMarkup}
+            ${cancelError ? `<p class="muted" role="alert">${esc(cancelError)}</p>` : ''}
             ${footerMarkup}
         `;
 
@@ -244,6 +253,15 @@ async function loadTrackingPage() {
         });
     } catch (error) {
         trackingBox.setAttribute('aria-busy', 'false');
+
+        // Temporary failure (network, server restarting): keep polling.
+        if (error.status !== 404 && error.status !== 422) {
+            if (!trackingBox.querySelector('h2')) {
+                trackingBox.innerHTML = '<p class="muted">Connexion impossible. Nouvelle tentative…</p>';
+            }
+            return;
+        }
+
         trackingBox.innerHTML = `
             <h2>Commande introuvable</h2>
             <p class="muted">${esc(error.message || 'Vérifiez le lien de suivi.')}</p>
