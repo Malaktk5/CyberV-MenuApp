@@ -35,7 +35,9 @@ CREATE TABLE plats (
     photo_url         TEXT,
     temps_preparation INT NOT NULL DEFAULT 10 CHECK (temps_preparation >= 0),
     disponible        BOOLEAN NOT NULL DEFAULT TRUE,
-    archive           BOOLEAN NOT NULL DEFAULT FALSE
+    archive           BOOLEAN NOT NULL DEFAULT FALSE,
+    ordre             INT NOT NULL DEFAULT 0,
+    menu_du_jour      BOOLEAN NOT NULL DEFAULT FALSE
 );
 CREATE INDEX idx_plats_categorie ON plats(categorie_id);
 
