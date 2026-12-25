@@ -1,9 +1,12 @@
 import { api } from '../shared/api.js';
-import { da, esc, toast } from '../shared/utils.js';
+import { da, esc } from '../shared/utils.js';
 
 const filters = {
-    statut: 'encours',
+    statut: 'toutes',
     q: '',
+    range: 'all',
+    dateFrom: '',
+    dateTo: '',
 };
 
 const MODES = {
@@ -20,21 +23,40 @@ const STATUSES = {
     remboursee: 'Remboursée',
 };
 
-let pollTimer;
-let knownOrderIds = null;
+function isoLocal(date) {
+    const y = date.getFullYear();
+    const m = String(date.getMonth() + 1).padStart(2, '0');
+    const d = String(date.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+}
 
-function ago(isoDate) {
-    const minutes = Math.max(
-        0,
-        Math.floor((Date.now() - new Date(isoDate)) / 60000),
-    );
+function applyRange(rangeKey) {
+    filters.range = rangeKey;
+    const now = new Date();
+    if (rangeKey === 'today') {
+        const d = isoLocal(now);
+        filters.dateFrom = d;
+        filters.dateTo = d;
+    } else if (rangeKey === 'week') {
+        const start = new Date(now);
+        start.setDate(now.getDate() - 6);
+        filters.dateFrom = isoLocal(start);
+        filters.dateTo = isoLocal(now);
+    } else if (rangeKey === 'month') {
+        const start = new Date(now.getFullYear(), now.getMonth(), 1);
+        filters.dateFrom = isoLocal(start);
+        filters.dateTo = isoLocal(now);
+    } else if (rangeKey === 'all') {
+        filters.dateFrom = '';
+        filters.dateTo = '';
+    }
+}
 
-    if (minutes < 1) return "à l'instant";
-    if (minutes < 60) return `il y a ${minutes} min`;
-
+function formatDate(isoDate) {
     return new Date(isoDate).toLocaleString('fr-FR', {
         day: '2-digit',
-        month: '2-digit',
+        month: 'short',
+        year: 'numeric',
         hour: '2-digit',
         minute: '2-digit',
     });
@@ -49,7 +71,7 @@ function paymentLabel(order) {
 
     return order.paiement_statut === 'paye'
         ? '<span class="tag green">Espèces · payée</span>'
-        : '<span class="tag">Espèces · à encaisser</span>';
+        : '<span class="tag">Espèces · en attente</span>';
 }
 
 function orderLocation(order) {
@@ -57,21 +79,22 @@ function orderLocation(order) {
         return `Table ${order.table_numero ?? '—'}`;
     }
 
-    return `${esc(order.client_nom)} · ${esc(order.client_telephone)}`;
+    const parts = [order.client_nom, order.client_telephone].filter(Boolean);
+    return parts.map(esc).join(' · ') || 'À emporter';
 }
 
-function orderCard(order, isNew) {
+function orderCard(order) {
     return `
-        <article class="oc s-${order.statut} ${isNew ? 'new' : ''}">
+        <article class="oc s-${order.statut}">
             <div class="oh">
                 <b>${esc(order.numero)}</b>
-                <span class="tag">${STATUSES[order.statut]}</span>
+                <span class="tag status-${order.statut}">${STATUSES[order.statut] || esc(order.statut)}</span>
             </div>
 
-            <div>
-                <span class="tag">${MODES[order.mode]}</span>
+            <div class="ometa">
+                <span class="tag">${MODES[order.mode] || esc(order.mode)}</span>
                 <b>${orderLocation(order)}</b>
-                <small class="muted">· ${ago(order.created_at)}</small>
+                <small class="muted">· ${formatDate(order.created_at)}</small>
             </div>
 
             <ul>
@@ -96,13 +119,8 @@ function orderCard(order, isNew) {
             <div class="ofoot">
                 <div>
                     ${paymentLabel(order)}
-                    <br>
-                    <b class="order-total">${da(order.total)}</b>
                 </div>
-
-                ${order.statut === 'recue'
-                    ? `<button class="danger sm" data-cancel="${order.id}">Annuler</button>`
-                    : ''}
+                <b class="order-total">${da(order.total)}</b>
             </div>
         </article>
     `;
@@ -110,77 +128,99 @@ function orderCard(order, isNew) {
 
 async function loadOrders(root) {
     const list = root.querySelector('#olist');
+    const summary = root.querySelector('#osum');
     if (!list) return;
 
+    const params = new URLSearchParams({
+        statut: filters.statut,
+        q: filters.q,
+    });
+    if (filters.dateFrom) params.set('date_from', filters.dateFrom);
+    if (filters.dateTo) params.set('date_to', filters.dateTo);
+
     const orders = await api(
-        `/api/admin/commandes?statut=${filters.statut}&q=${encodeURIComponent(filters.q)}`,
+        `/api/admin/commandes?${params.toString()}`,
         'GET',
         undefined,
         { quiet: true },
     ).catch(() => null);
 
-    if (!orders) return;
+    if (!orders) {
+        list.innerHTML = '<p class="muted">Impossible de charger l’historique.</p>';
+        return;
+    }
 
-    const freshIds = knownOrderIds
-        ? new Set(orders
-            .filter((order) => !knownOrderIds.has(order.id))
-            .map((order) => order.id))
-        : new Set();
+    const validTotal = orders
+        .filter((order) => order.statut !== 'annulee' && order.statut !== 'remboursee')
+        .reduce((acc, order) => acc + Number(order.total || 0), 0);
 
-    knownOrderIds = new Set(orders.map((order) => order.id));
+    if (summary) {
+        summary.innerHTML = `
+            <span>${orders.length} commande${orders.length > 1 ? 's' : ''}</span>
+            <span class="sep">·</span>
+            <b>Total : ${da(validTotal)}</b>
+        `;
+    }
 
-    list.innerHTML = orders
-        .map((order) => orderCard(order, freshIds.has(order.id)))
-        .join('') || '<p class="muted">Aucune commande.</p>';
-
-    list.querySelectorAll('[data-cancel]').forEach((button) => {
-        button.onclick = async () => {
-            if (!confirm('Annuler cette commande ? (le client verra « annulée »)')) {
-                return;
-            }
-
-            try {
-                await api(
-                    `/api/admin/commandes/${button.dataset.cancel}/annuler`,
-                    'POST',
-                );
-                toast('Commande annulée');
-                loadOrders(root);
-            } catch {
-                // api() displays the error.
-            }
-        };
-    });
+    list.innerHTML = orders.map(orderCard).join('')
+        || '<p class="muted">Aucune commande sur cette période.</p>';
 }
 
 export async function render(root) {
-    clearInterval(pollTimer);
-    knownOrderIds = null;
-
-    const tabs = [
-        ['encours', 'En cours'],
+    const statuses = [
+        ['toutes', 'Tous les statuts'],
         ['terminees', 'Terminées'],
         ['annulees', 'Annulées'],
-        ['toutes', 'Toutes'],
+        ['encours', 'En cours'],
+    ];
+
+    const ranges = [
+        ['all', 'Toutes les dates'],
+        ['today', "Aujourd'hui"],
+        ['week', '7 derniers jours'],
+        ['month', 'Ce mois'],
+        ['custom', 'Période personnalisée'],
     ];
 
     root.innerHTML = `
-        <h2>Commandes</h2>
+        <div class="page-head">
+            <div>
+                <h2>Historique des commandes</h2>
+                <p class="page-sub muted" id="osum"></p>
+            </div>
+            <button class="ghost sm" id="orefresh" type="button">Actualiser</button>
+        </div>
 
-        <div class="tabs">
-            ${tabs.map(([value, label]) => `
-                <button
-                    data-s="${value}"
-                    class="${value === filters.statut ? 'on' : ''}"
-                >${label}</button>
-            `).join('')}
-
+        <div class="toolbar unified-filter-bar">
             <input
                 id="oq"
-                class="order-search"
-                placeholder="N° ou nom du client…"
+                class="order-num-search"
+                placeholder="N° de commande…"
                 value="${esc(filters.q)}"
             >
+
+            <select id="oStatut" aria-label="Filtrer par statut">
+                ${statuses.map(([val, label]) => `
+                    <option value="${val}" ${filters.statut === val ? 'selected' : ''}>${label}</option>
+                `).join('')}
+            </select>
+
+            <select id="oRange" aria-label="Filtrer par période">
+                ${ranges.map(([val, label]) => `
+                    <option value="${val}" ${filters.range === val ? 'selected' : ''}>${label}</option>
+                `).join('')}
+            </select>
+
+            <div class="date-inputs" id="customDates" ${filters.range === 'custom' ? '' : 'hidden'}>
+                <label class="date-field">
+                    <span>Du</span>
+                    <input type="date" id="dFrom" value="${esc(filters.dateFrom)}">
+                </label>
+                <label class="date-field">
+                    <span>Au</span>
+                    <input type="date" id="dTo" value="${esc(filters.dateTo)}">
+                </label>
+            </div>
         </div>
 
         <div class="ocards" id="olist">
@@ -188,12 +228,31 @@ export async function render(root) {
         </div>
     `;
 
-    root.querySelectorAll('[data-s]').forEach((button) => {
-        button.onclick = () => {
-            filters.statut = button.dataset.s;
-            render(root);
-        };
-    });
+    root.querySelector('#oStatut').onchange = (event) => {
+        filters.statut = event.target.value;
+        loadOrders(root);
+    };
+
+    root.querySelector('#oRange').onchange = (event) => {
+        applyRange(event.target.value);
+        const box = root.querySelector('#customDates');
+        if (box) box.hidden = filters.range !== 'custom';
+        loadOrders(root);
+    };
+
+    root.querySelector('#dFrom').onchange = (event) => {
+        filters.range = 'custom';
+        filters.dateFrom = event.target.value;
+        loadOrders(root);
+    };
+
+    root.querySelector('#dTo').onchange = (event) => {
+        filters.range = 'custom';
+        filters.dateTo = event.target.value;
+        loadOrders(root);
+    };
+
+    root.querySelector('#orefresh').onclick = () => loadOrders(root);
 
     let searchTimer;
 
@@ -202,19 +261,9 @@ export async function render(root) {
         clearTimeout(searchTimer);
 
         searchTimer = setTimeout(() => {
-            knownOrderIds = null;
             loadOrders(root);
-        }, 300);
+        }, 250);
     };
 
     await loadOrders(root);
-
-    pollTimer = setInterval(() => {
-        if (location.hash !== '#/commandes') {
-            clearInterval(pollTimer);
-            return;
-        }
-
-        loadOrders(root);
-    }, 5000);
 }

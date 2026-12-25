@@ -426,6 +426,7 @@ export async function openCheckout({ items, onSuccess }) {
                     plat_id: item.id,
                     quantite: item.qty,
                     commentaire: item.note.trim() || null,
+                    option_ids: item.option_ids || [],
                 })),
             }, { quiet: true });
 

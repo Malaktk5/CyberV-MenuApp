@@ -8,59 +8,51 @@ const ROLES = {
     caissier: 'Caissier',
 };
 
-export async function render(root) {
-    const data = await api('/api/admin/employes');
+const filters = {
+    query: '',
+    role: '',
+};
 
-    root.innerHTML = `
-        <h2>
-            Employés
-            <small class="muted employee-total">${data.total} actifs</small>
-        </h2>
+function renderRows(root, data) {
+    const tbody = root.querySelector('#empBody');
+    if (!tbody) return;
 
-        <div class="tabs">
-            ${Object.entries(data.par_role).map(([role, count]) => `
-                <span class="tag">${ROLES[role]} : ${count}</span>
-            `).join('')}
+    const q = filters.query.trim().toLowerCase();
+    const visible = data.employes.filter((emp) => {
+        const matchesRole = !filters.role || emp.role === filters.role;
+        const fullName = `${emp.prenom} ${emp.nom}`.toLowerCase();
+        const matchesQuery = !q
+            || fullName.includes(q)
+            || (emp.email || '').toLowerCase().includes(q)
+            || (ROLES[emp.role] || '').toLowerCase().includes(q);
+        return matchesRole && matchesQuery;
+    });
 
-            <button class="sp new-account-button" id="new">+ Nouveau compte</button>
-        </div>
-
-        <div class="tbl">
-            <table>
-                <tr>
-                    <th>Nom</th>
-                    <th>Email</th>
-                    <th>Rôle</th>
-                    <th>Actif</th>
-                    <th></th>
-                </tr>
-
-                ${data.employes.map((employee) => `
-                    <tr data-id="${employee.id}">
-                        <td><b>${esc(employee.prenom)} ${esc(employee.nom)}</b></td>
-                        <td>${esc(employee.email)}</td>
-                        <td>${ROLES[employee.role]}</td>
-                        <td>
-                            <input
-                                type="checkbox"
-                                data-act
-                                ${employee.actif ? 'checked' : ''}
-                            >
-                        </td>
-                        <td class="table-actions">
-                            <button class="ghost sm" data-pw>
-                                Nouveau mot de passe
-                            </button>
-                        </td>
-                    </tr>
-                `).join('')}
-            </table>
-        </div>
+    tbody.innerHTML = visible.map((employee) => `
+        <tr data-id="${employee.id}">
+            <td><b>${esc(employee.prenom)} ${esc(employee.nom)}</b></td>
+            <td>${esc(employee.email)}</td>
+            <td><span class="tag">${ROLES[employee.role] || esc(employee.role)}</span></td>
+            <td>
+                <input
+                    type="checkbox"
+                    data-act
+                    ${employee.actif ? 'checked' : ''}
+                >
+            </td>
+            <td class="table-actions">
+                <button class="ghost sm" data-pw>
+                    Nouveau mot de passe
+                </button>
+            </td>
+        </tr>
+    `).join('') || `
+        <tr>
+            <td colspan="5" class="muted">Aucun employé ne correspond à votre recherche.</td>
+        </tr>
     `;
 
-    root.querySelector('#new').onclick = () => openCreateForm(root);
-
-    root.querySelectorAll('tr[data-id]').forEach((row) => {
+    tbody.querySelectorAll('tr[data-id]').forEach((row) => {
         const employeeId = row.dataset.id;
 
         row.querySelector('[data-act]').onchange = async (event) => {
@@ -68,6 +60,7 @@ export async function render(root) {
                 await api(`/api/admin/employes/${employeeId}`, 'PATCH', {
                     actif: event.target.checked,
                 });
+                toast('Statut mis à jour');
                 render(root);
             } catch {
                 event.target.checked = !event.target.checked;
@@ -98,6 +91,74 @@ export async function render(root) {
     });
 }
 
+export async function render(root) {
+    const data = await api('/api/admin/employes');
+
+    root.innerHTML = `
+        <div class="page-head">
+            <div>
+                <h2>Employés</h2>
+                <p class="page-sub muted">${data.total} compte${data.total > 1 ? 's' : ''} actif${data.total > 1 ? 's' : ''}</p>
+            </div>
+            <button class="sp" id="new">+ Nouveau compte</button>
+        </div>
+
+        <div class="toolbar">
+            <input
+                id="empSearch"
+                class="toolbar-search"
+                placeholder="Rechercher un employé (nom, prénom, email)…"
+                value="${esc(filters.query)}"
+            >
+
+            <div class="role-pills">
+                <button type="button" data-role="" class="${filters.role === '' ? 'on' : ''}">
+                    Tous (${data.employes.length})
+                </button>
+                ${Object.entries(data.par_role).map(([role, count]) => `
+                    <button type="button" data-role="${role}" class="${filters.role === role ? 'on' : ''}">
+                        ${ROLES[role]} (${count})
+                    </button>
+                `).join('')}
+            </div>
+        </div>
+
+        <div class="tbl">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Nom</th>
+                        <th>Email</th>
+                        <th>Rôle</th>
+                        <th>Actif</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody id="empBody"></tbody>
+            </table>
+        </div>
+    `;
+
+    renderRows(root, data);
+
+    root.querySelector('#new').onclick = () => openCreateForm(root);
+
+    root.querySelector('#empSearch').oninput = (event) => {
+        filters.query = event.target.value;
+        renderRows(root, data);
+    };
+
+    root.querySelectorAll('[data-role]').forEach((btn) => {
+        btn.onclick = () => {
+            filters.role = btn.dataset.role;
+            root.querySelectorAll('[data-role]').forEach((b) => {
+                b.classList.toggle('on', b.dataset.role === filters.role);
+            });
+            renderRows(root, data);
+        };
+    });
+}
+
 function openCreateForm(root) {
     modal(
         'Nouveau compte employé',
@@ -119,12 +180,12 @@ function openCreateForm(root) {
                 <input name="email" type="email" required>
             </label>
 
-            <label>
-                Téléphone
-                <input name="telephone">
-            </label>
-
             <div class="two">
+                <label>
+                    Téléphone
+                    <input name="telephone">
+                </label>
+
                 <label>
                     Rôle
                     <select name="role">
@@ -133,19 +194,22 @@ function openCreateForm(root) {
                         `).join('')}
                     </select>
                 </label>
-
-                <label>
-                    Mot de passe
-                    <input name="mot_de_passe" type="password" minlength="8" required>
-                </label>
             </div>
+
+            <label>
+                Mot de passe (8 caractères min.)
+                <input name="mot_de_passe" type="password" minlength="8" required>
+            </label>
         `,
         async (form) => {
-            const body = Object.fromEntries(new FormData(form));
-            body.telephone = body.telephone || null;
+            const payload = Object.fromEntries(new FormData(form));
+
+            if (!payload.telephone) {
+                delete payload.telephone;
+            }
 
             try {
-                await api('/api/admin/employes', 'POST', body);
+                await api('/api/admin/employes', 'POST', payload);
                 toast('Compte créé');
                 render(root);
             } catch {

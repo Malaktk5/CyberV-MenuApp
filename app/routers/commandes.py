@@ -30,6 +30,7 @@ class LigneIn(BaseModel):
     plat_id: int
     quantite: int = Field(ge=1, le=20)
     commentaire: Optional[str] = Field(None, max_length=200)
+    option_ids: list[int] = Field(default_factory=list, max_length=20)
 
 
 class CommandeIn(BaseModel):
@@ -60,11 +61,13 @@ def creer_commande(b: CommandeIn, request: Request):
             raise HTTPException(422, "Indiquez votre nom")
         if not PHONE.match(tel):
             raise HTTPException(422, "Numéro de téléphone invalide")
-    qty, comment = defaultdict(int), {}
+    qty, comment, opt_ids_by_plat = defaultdict(int), {}, defaultdict(set)
     for ligne in b.lignes:  # un même plat ajouté deux fois est regroupé
         qty[ligne.plat_id] += ligne.quantite
         if ligne.commentaire and ligne.commentaire.strip():
             comment.setdefault(ligne.plat_id, ligne.commentaire.strip())
+        for oid in ligne.option_ids:
+            opt_ids_by_plat[ligne.plat_id].add(oid)
     if any(q > 20 for q in qty.values()):
         raise HTTPException(422, "20 portions maximum par plat")
     try:
@@ -84,14 +87,28 @@ def creer_commande(b: CommandeIn, request: Request):
                     raise HTTPException(409, "Un plat de votre panier n'existe plus : actualisez la page")
                 if not p["disponible"]:
                     raise HTTPException(409, f"« {p['nom']} » n'est plus disponible")
+            all_opt_ids = [oid for oids in opt_ids_by_plat.values() for oid in oids]
+            opts_by_id = {}
+            if all_opt_ids:
+                cur.execute("SELECT id, plat_id, nom, prix FROM options_plat WHERE id = ANY(%s) AND actif", (all_opt_ids,))
+                opts_by_id = {r["id"]: r for r in cur.fetchall()}
             cur.execute("""INSERT INTO commandes (mode, table_id, client_nom, client_telephone, note, paiement_mode)
                            VALUES (%s, %s, %s, %s, %s, %s) RETURNING id, numero, suivi_token""",
                         (b.mode, table_id, nom or None, tel or None, (b.note or "").strip() or None, b.paiement_mode))
             cmd, sous = cur.fetchone(), Decimal(0)
             for pid, q in qty.items():
-                p = found[pid]; ligne = p["prix"] * q; sous += ligne
+                p = found[pid]
+                selected_opts = [opts_by_id[oid] for oid in opt_ids_by_plat[pid] if oid in opts_by_id and opts_by_id[oid]["plat_id"] == pid]
+                unit_price = p["prix"] + sum((o["prix"] for o in selected_opts), Decimal(0))
+                ligne = unit_price * q
+                sous += ligne
+                note_parts = []
+                if selected_opts:
+                    note_parts.append("Suppléments : " + ", ".join(o["nom"] for o in selected_opts))
+                if comment.get(pid):
+                    note_parts.append(comment[pid])
                 cur.execute("""INSERT INTO lignes_commande (commande_id, plat_id, nom_plat, prix_unitaire, quantite, total_ligne, commentaire)
-                               VALUES (%s, %s, %s, %s, %s, %s, %s)""", (cmd["id"], pid, p["nom"], p["prix"], q, ligne, comment.get(pid)))
+                               VALUES (%s, %s, %s, %s, %s, %s, %s)""", (cmd["id"], pid, p["nom"], unit_price, q, ligne, " · ".join(note_parts) or None))
             paiement = "paye" if b.paiement_mode == "en_ligne" else "en_attente"  # passerelle simulée : toujours validée
             cur.execute("UPDATE commandes SET sous_total = %s, total = %s, paiement_statut = %s WHERE id = %s",
                         (sous, sous, paiement, cmd["id"]))

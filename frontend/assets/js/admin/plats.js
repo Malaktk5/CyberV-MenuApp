@@ -7,7 +7,30 @@ const filters = {
     archives: false,
 };
 
+function renderOptionPills(options = []) {
+    if (!options.length) {
+        return '<div class="opt-empty muted">Aucun supplément</div>';
+    }
+
+    return `
+        <div class="opt-pills">
+            ${options.map((opt) => `
+                <span class="opt-pill ${opt.actif ? '' : 'inactive'}">
+                    ${opt.groupe ? `<small>${esc(opt.groupe)} :</small> ` : ''}${esc(opt.nom)}
+                    ${opt.prix > 0 ? `<b>+${da(opt.prix)}</b>` : ''}
+                </span>
+            `).join('')}
+        </div>
+    `;
+}
+
 export async function render(root) {
+    const requestedCat = sessionStorage.getItem('admin_plats_cat');
+    if (requestedCat !== null) {
+        filters.category = requestedCat;
+        sessionStorage.removeItem('admin_plats_cat');
+    }
+
     const [categories, dishes] = await Promise.all([
         api('/api/admin/categories'),
         api(`/api/admin/plats?archives=${filters.archives}`),
@@ -20,11 +43,17 @@ export async function render(root) {
     ));
 
     root.innerHTML = `
-        <h2>Plats</h2>
+        <div class="page-head">
+            <div>
+                <h2>Plats &amp; Suppléments</h2>
+            </div>
+            <button class="sp" id="new">+ Nouveau plat</button>
+        </div>
 
         <div class="toolbar">
             <input
                 id="q"
+                class="toolbar-search"
                 placeholder="Rechercher un plat…"
                 value="${esc(filters.query)}"
             >
@@ -39,12 +68,10 @@ export async function render(root) {
                 `).join('')}
             </select>
 
-            <label>
+            <label class="toolbar-check">
                 <input type="checkbox" id="fa" ${filters.archives ? 'checked' : ''}>
                 Afficher les archivés
             </label>
-
-            <button class="sp" id="new">+ Nouveau plat</button>
         </div>
 
         <div class="pgrid">
@@ -61,7 +88,7 @@ export async function render(root) {
                     >
                         ${dish.archive ? '<span class="tag">Archivé</span>' : ''}
                         ${!dish.disponible && !dish.archive
-                            ? '<span class="tag">Épuisé</span>'
+                            ? '<span class="tag red">Épuisé</span>'
                             : ''}
                     </div>
 
@@ -75,6 +102,8 @@ export async function render(root) {
                             ${esc(dish.categorie)} · ${dish.temps_preparation} min
                         </small>
                         <p>${esc(dish.description)}</p>
+
+                        ${renderOptionPills(dish.options)}
                     </div>
 
                     <div class="pact">
@@ -88,6 +117,9 @@ export async function render(root) {
                             Disponible
                         </label>
 
+                        <button class="ghost sm" data-opts>
+                            Suppléments (${(dish.options || []).length})
+                        </button>
                         <button class="ghost sm" data-edit>Modifier</button>
                         <button class="ghost sm" data-arch>
                             ${dish.archive ? 'Restaurer' : 'Archiver'}
@@ -95,7 +127,7 @@ export async function render(root) {
                         <button class="danger sm" data-del>Supprimer</button>
                     </div>
                 </div>
-            `).join('') || '<p class="muted">Aucun plat.</p>'}
+            `).join('') || '<p class="muted">Aucun plat trouvé.</p>'}
         </div>
     `;
 
@@ -136,6 +168,10 @@ export async function render(root) {
             }
         };
 
+        card.querySelector('[data-opts]').onclick = () => {
+            openOptionsModal(root, dish);
+        };
+
         card.querySelector('[data-edit]').onclick = () => {
             openDishForm(root, categories, dish);
         };
@@ -166,18 +202,142 @@ export async function render(root) {
     });
 }
 
-function openDishForm(root, categories, dish = null) {
+async function openOptionsModal(root, dish) {
+    const dialog = document.querySelector('#dlg');
+
+    async function draw() {
+        const options = await api(`/api/admin/plats/${dish.id}/options`);
+
+        dialog.innerHTML = `
+            <form method="dialog" class="dlg-form">
+                <div class="dlg-head">
+                    <h3>Suppléments &amp; options · ${esc(dish.nom)}</h3>
+                    <button type="button" class="ghost sm" id="opt-close">Fermer</button>
+                </div>
+
+                <div class="opt-list">
+                    ${options.map((opt) => `
+                        <div class="opt-row" data-oid="${opt.id}">
+                            <label class="opt-toggle">
+                                <input type="checkbox" data-opt-active ${opt.actif ? 'checked' : ''}>
+                                <span>
+                                    ${opt.groupe ? `<span class="tag">${esc(opt.groupe)}</span> ` : ''}
+                                    <b>${esc(opt.nom)}</b>
+                                </span>
+                            </label>
+                            <div class="opt-row-right">
+                                <span class="opt-price">${opt.prix > 0 ? `+${da(opt.prix)}` : 'Inclus'}</span>
+                                <button type="button" class="danger sm" data-opt-del>Supprimer</button>
+                            </div>
+                        </div>
+                    `).join('') || '<p class="muted">Aucun supplément ou option configuré pour ce plat.</p>'}
+                </div>
+
+                <div class="opt-add-box">
+                    <h4>Ajouter un supplément / une option</h4>
+                    <div class="two">
+                        <label>
+                            Groupe (optionnel)
+                            <input id="opt-groupe" maxlength="50" placeholder="Ex : Supplément, Cuisson, Sauce">
+                        </label>
+                        <label>
+                            Prix (DA)
+                            <input id="opt-prix" type="number" min="0" step="any" value="0">
+                        </label>
+                    </div>
+                    <label>
+                        Nom du supplément / option*
+                        <input id="opt-nom" maxlength="100" placeholder="Ex : Fromage en plus, Sauce algérienne, Bien cuit">
+                    </label>
+                    <div class="dlg-act">
+                        <button type="button" class="sp" id="opt-add">+ Ajouter</button>
+                    </div>
+                </div>
+            </form>
+        `;
+
+        dialog.querySelector('#opt-close').onclick = () => {
+            dialog.close();
+            render(root);
+        };
+
+        dialog.querySelectorAll('.opt-row[data-oid]').forEach((row) => {
+            const oid = Number(row.dataset.oid);
+
+            row.querySelector('[data-opt-active]').onchange = async (event) => {
+                try {
+                    await api(`/api/admin/options/${oid}`, 'PATCH', {
+                        actif: event.target.checked,
+                    });
+                    toast('Supplément mis à jour');
+                } catch {
+                    event.target.checked = !event.target.checked;
+                }
+            };
+
+            row.querySelector('[data-opt-del]').onclick = async () => {
+                try {
+                    await api(`/api/admin/options/${oid}`, 'DELETE');
+                    toast('Supplément supprimé');
+                    await draw();
+                } catch {
+                    // api() displays error.
+                }
+            };
+        });
+
+        dialog.querySelector('#opt-add').onclick = async () => {
+            const nom = dialog.querySelector('#opt-nom').value.trim();
+            const groupe = dialog.querySelector('#opt-groupe').value.trim();
+            const prix = Number(dialog.querySelector('#opt-prix').value) || 0;
+
+            if (!nom) {
+                toast('Indiquez le nom du supplément', 'err');
+                dialog.querySelector('#opt-nom').focus();
+                return;
+            }
+
+            try {
+                await api(`/api/admin/plats/${dish.id}/options`, 'POST', {
+                    groupe: groupe || null,
+                    nom,
+                    prix,
+                    actif: true,
+                });
+                toast('Supplément ajouté');
+                await draw();
+            } catch {
+                // api() displays error.
+            }
+        };
+    }
+
+    if (!dialog.open) {
+        dialog.showModal();
+    }
+    await draw();
+}
+
+export function openDishForm(root, categories, dish = null, onSaved = null, defaultCategoryId = null) {
     if (!categories.length) {
         toast("Créez d'abord une catégorie", 'err');
         return;
     }
 
+    const selectedCatId = dish?.categorie_id ?? defaultCategoryId ?? categories[0].id;
+    const draftOptions = (dish?.options || []).map((o) => ({
+        groupe: o.groupe || '',
+        nom: o.nom,
+        prix: Number(o.prix) || 0,
+        actif: o.actif !== false,
+    }));
+
     const form = modal(
         dish ? 'Modifier le plat' : 'Nouveau plat',
         `
             <label>
-                Nom
-                <input name="nom" required maxlength="150" value="${esc(dish?.nom)}">
+                Nom du plat
+                <input name="nom" required maxlength="150" placeholder="Ex : Burger maison, Tajine…" value="${esc(dish?.nom)}">
             </label>
 
             <div class="two">
@@ -187,7 +347,7 @@ function openDishForm(root, categories, dish = null) {
                         ${categories.map((category) => `
                             <option
                                 value="${category.id}"
-                                ${dish?.categorie_id === category.id ? 'selected' : ''}
+                                ${selectedCatId === category.id ? 'selected' : ''}
                             >${esc(category.nom)}</option>
                         `).join('')}
                     </select>
@@ -223,27 +383,42 @@ function openDishForm(root, categories, dish = null) {
                         name="disponible"
                         ${dish?.disponible === false ? '' : 'checked'}
                     >
-                    Disponible
+                    Disponible à la commande
                 </label>
             </div>
 
             <label>
                 Description
-                <textarea name="description">${esc(dish?.description)}</textarea>
+                <textarea name="description" placeholder="Ingrédients, préparation…">${esc(dish?.description)}</textarea>
             </label>
 
-            <label>
-                Photo
-                <input type="file" name="file" accept="image/png,image/jpeg,image/webp">
-            </label>
-
-            <div
-                class="prev"
-                id="prev"
-                style="background-image:url('${attrUrl(dish?.photo_url)}')"
-            ></div>
+            <div class="two photo-row">
+                <label>
+                    Photo du plat
+                    <input type="file" name="file" accept="image/png,image/jpeg,image/webp">
+                </label>
+                <div
+                    class="prev"
+                    id="prev"
+                    style="background-image:url('${attrUrl(dish?.photo_url)}')"
+                ></div>
+            </div>
 
             <input type="hidden" name="photo_url" value="${esc(dish?.photo_url)}">
+
+            <div class="dish-opts-builder">
+                <div class="dish-opts-head">
+                    <h4>Suppléments</h4>
+                </div>
+
+                <div class="opt-list compact" id="draftOptsList"></div>
+
+                <div class="opt-inline-add">
+                    <input id="dOptNom" maxlength="100" placeholder="Nom du supplément (ex : Fromage en plus)">
+                    <input id="dOptPrix" type="number" min="0" step="any" value="0" placeholder="Prix (DA)">
+                    <button type="button" class="ghost sm" id="dOptAdd">+ Ajouter</button>
+                </div>
+            </div>
         `,
         async (dialogForm) => {
             const formData = new FormData(dialogForm);
@@ -256,6 +431,12 @@ function openDishForm(root, categories, dish = null) {
                 disponible: dialogForm.disponible.checked,
                 description: formData.get('description') || null,
                 photo_url: formData.get('photo_url') || null,
+                options: draftOptions.map((o) => ({
+                    groupe: o.groupe || null,
+                    nom: o.nom,
+                    prix: Number(o.prix) || 0,
+                    actif: Boolean(o.actif),
+                })),
             };
 
             try {
@@ -266,12 +447,83 @@ function openDishForm(root, categories, dish = null) {
                 );
 
                 toast(dish ? 'Plat modifié' : 'Plat créé');
-                render(root);
+                if (onSaved) {
+                    onSaved();
+                } else {
+                    render(root);
+                }
             } catch {
                 return false;
             }
         },
     );
+
+    function renderDraftOptions() {
+        const box = form.querySelector('#draftOptsList');
+        if (!box) return;
+
+        if (!draftOptions.length) {
+            box.innerHTML = '<p class="muted opt-empty">Aucun supplément ajouté pour ce plat.</p>';
+            return;
+        }
+
+        box.innerHTML = draftOptions.map((opt, idx) => `
+            <div class="opt-row" data-didx="${idx}">
+                <label class="opt-toggle">
+                    <input type="checkbox" data-d-active ${opt.actif ? 'checked' : ''}>
+                    <span>
+                        ${opt.groupe ? `<span class="tag">${esc(opt.groupe)}</span> ` : ''}
+                        <b>${esc(opt.nom)}</b>
+                    </span>
+                </label>
+                <div class="opt-row-right">
+                    <span class="opt-price">${opt.prix > 0 ? `+${da(opt.prix)}` : 'Inclus'}</span>
+                    <button type="button" class="danger sm" data-d-del>×</button>
+                </div>
+            </div>
+        `).join('');
+
+        box.querySelectorAll('.opt-row[data-didx]').forEach((row) => {
+            const idx = Number(row.dataset.didx);
+            row.querySelector('[data-d-active]').onchange = (e) => {
+                draftOptions[idx].actif = e.target.checked;
+            };
+            row.querySelector('[data-d-del]').onclick = () => {
+                draftOptions.splice(idx, 1);
+                renderDraftOptions();
+            };
+        });
+    }
+
+    function addDraftOption(groupe, nom, prix) {
+        const cleanNom = nom.trim();
+        if (!cleanNom) {
+            toast('Indiquez le nom du supplément', 'err');
+            return;
+        }
+        if (draftOptions.some((o) => o.nom.toLowerCase() === cleanNom.toLowerCase())) {
+            toast('Ce supplément est déjà dans la liste', 'err');
+            return;
+        }
+        draftOptions.push({
+            groupe: groupe.trim(),
+            nom: cleanNom,
+            prix: Math.max(0, Number(prix) || 0),
+            actif: true,
+        });
+        renderDraftOptions();
+    }
+
+    renderDraftOptions();
+
+    form.querySelector('#dOptAdd').onclick = () => {
+        const nom = form.querySelector('#dOptNom');
+        const prix = form.querySelector('#dOptPrix');
+        addDraftOption('', nom.value, prix.value);
+        nom.value = '';
+        prix.value = '0';
+        nom.focus();
+    };
 
     form.file.onchange = async () => {
         const file = form.file.files[0];

@@ -16,7 +16,18 @@ staff = APIRouter(prefix="/api/staff", tags=["staff"])  # accessible aussi au cu
 # ---------- modèles ----------
 class CategorieIn(BaseModel):
     nom: str = Field(min_length=1, max_length=100)
-    ordre: int = 0
+    ordre: Optional[int] = None
+
+
+class CategorieReorder(BaseModel):
+    ids: list[int] = Field(min_length=1)
+
+
+class PlatOptionIn(BaseModel):
+    groupe: Optional[str] = Field(None, max_length=50)
+    nom: str = Field(min_length=1, max_length=100)
+    prix: float = Field(0, ge=0)
+    actif: bool = True
 
 
 class PlatIn(BaseModel):
@@ -27,6 +38,7 @@ class PlatIn(BaseModel):
     photo_url: Optional[str] = None
     temps_preparation: int = Field(10, ge=0)
     disponible: bool = True
+    options: Optional[list[PlatOptionIn]] = None
 
     @field_validator("photo_url")
     @classmethod
@@ -38,6 +50,13 @@ class PlatIn(BaseModel):
 
 class Dispo(BaseModel):
     disponible: bool
+
+
+class PlatOptionUpdate(BaseModel):
+    groupe: Optional[str] = Field(None, max_length=50)
+    nom: Optional[str] = Field(None, min_length=1, max_length=100)
+    prix: Optional[float] = Field(None, ge=0)
+    actif: Optional[bool] = None
 
 
 class EmployeIn(BaseModel):
@@ -68,17 +87,32 @@ def list_categories():
 def create_categorie(b: CategorieIn):
     try:
         with cursor() as cur:
-            cur.execute("INSERT INTO categories (nom, ordre) VALUES (%s, %s) RETURNING id, nom, ordre", (b.nom.strip(), b.ordre))
+            ordre = b.ordre
+            if ordre is None:
+                cur.execute("SELECT coalesce(max(ordre), 0) + 1 AS next_ordre FROM categories")
+                ordre = cur.fetchone()["next_ordre"]
+            cur.execute("INSERT INTO categories (nom, ordre) VALUES (%s, %s) RETURNING id, nom, ordre", (b.nom.strip(), ordre))
             return cur.fetchone()
     except pgerr.UniqueViolation:
         raise HTTPException(409, "Cette catégorie existe déjà")
+
+
+@router.post("/categories/reorder")
+def reorder_categories(b: CategorieReorder):
+    with cursor() as cur:
+        for idx, cid in enumerate(b.ids, start=1):
+            cur.execute("UPDATE categories SET ordre = %s WHERE id = %s", (idx, cid))
+    return {"ok": True}
 
 
 @router.put("/categories/{cid}")
 def update_categorie(cid: int, b: CategorieIn):
     try:
         with cursor() as cur:
-            cur.execute("UPDATE categories SET nom = %s, ordre = %s WHERE id = %s RETURNING id, nom, ordre", (b.nom.strip(), b.ordre, cid))
+            if b.ordre is None:
+                cur.execute("UPDATE categories SET nom = %s WHERE id = %s RETURNING id, nom, ordre", (b.nom.strip(), cid))
+            else:
+                cur.execute("UPDATE categories SET nom = %s, ordre = %s WHERE id = %s RETURNING id, nom, ordre", (b.nom.strip(), b.ordre, cid))
             row = cur.fetchone()
     except pgerr.UniqueViolation:
         raise HTTPException(409, "Cette catégorie existe déjà")
@@ -100,7 +134,14 @@ def delete_categorie(cid: int):
 
 # ---------- plats ----------
 PLAT_SQL = """SELECT p.id, p.categorie_id, c.nom AS categorie, p.nom, p.description, p.prix::float AS prix, p.photo_url,
-                     p.temps_preparation, p.disponible, p.archive
+                     p.temps_preparation, p.disponible, p.archive,
+                     coalesce((
+                         SELECT json_agg(
+                             json_build_object('id', o.id, 'groupe', o.groupe, 'nom', o.nom, 'prix', o.prix::float, 'actif', o.actif)
+                             ORDER BY o.groupe NULLS LAST, o.id
+                         )
+                         FROM options_plat o WHERE o.plat_id = p.id
+                     ), '[]'::json) AS options
               FROM plats p JOIN categories c ON c.id = p.categorie_id"""
 
 
@@ -112,11 +153,37 @@ def _plat(cur, pid):
     return row
 
 
+class PlatReorder(BaseModel):
+    categorie_id: int
+    ids: list[int] = Field(min_length=1)
+
+
 @router.get("/plats")
 def list_plats(archives: bool = False):
     with cursor() as cur:
-        cur.execute(PLAT_SQL + " WHERE (%s OR NOT p.archive) ORDER BY p.archive, c.ordre, p.nom", (archives,))
+        cur.execute(PLAT_SQL + " WHERE (%s OR NOT p.archive) ORDER BY p.archive, c.ordre, p.ordre, p.nom", (archives,))
         return cur.fetchall()
+
+
+@router.post("/plats/reorder")
+def reorder_plats(b: PlatReorder):
+    with cursor() as cur:
+        for idx, pid in enumerate(b.ids, start=1):
+            cur.execute("UPDATE plats SET categorie_id = %s, ordre = %s WHERE id = %s", (b.categorie_id, idx, pid))
+    return {"ok": True}
+
+
+def _sync_plat_options(cur, pid: int, options: Optional[list[PlatOptionIn]]):
+    if options is None:
+        return
+    cur.execute("DELETE FROM options_plat WHERE plat_id = %s", (pid,))
+    for opt in options:
+        groupe = opt.groupe.strip() if opt.groupe and opt.groupe.strip() else None
+        cur.execute(
+            """INSERT INTO options_plat (plat_id, groupe, nom, prix, actif)
+               VALUES (%s, %s, %s, %s, %s)""",
+            (pid, groupe, opt.nom.strip(), opt.prix, opt.actif),
+        )
 
 
 @router.post("/plats", status_code=201)
@@ -126,9 +193,13 @@ def create_plat(b: PlatIn):
             cur.execute("""INSERT INTO plats (categorie_id, nom, description, prix, photo_url, temps_preparation, disponible)
                            VALUES (%s, %s, %s, %s, %s, %s, %s) RETURNING id""",
                         (b.categorie_id, b.nom.strip(), b.description, b.prix, b.photo_url, b.temps_preparation, b.disponible))
-            return _plat(cur, cur.fetchone()["id"])
+            pid = cur.fetchone()["id"]
+            _sync_plat_options(cur, pid, b.options)
+            return _plat(cur, pid)
     except pgerr.ForeignKeyViolation:
         raise HTTPException(422, "Catégorie inconnue")
+    except pgerr.UniqueViolation:
+        raise HTTPException(409, "Deux suppléments portent le même nom pour ce plat")
 
 
 @router.put("/plats/{pid}")
@@ -138,9 +209,14 @@ def update_plat(pid: int, b: PlatIn):
             cur.execute("""UPDATE plats SET categorie_id=%s, nom=%s, description=%s, prix=%s, photo_url=%s,
                            temps_preparation=%s, disponible=%s WHERE id=%s""",
                         (b.categorie_id, b.nom.strip(), b.description, b.prix, b.photo_url, b.temps_preparation, b.disponible, pid))
+            if cur.rowcount == 0:
+                raise HTTPException(404, "Plat introuvable")
+            _sync_plat_options(cur, pid, b.options)
             return _plat(cur, pid)
     except pgerr.ForeignKeyViolation:
         raise HTTPException(422, "Catégorie inconnue")
+    except pgerr.UniqueViolation:
+        raise HTTPException(409, "Deux suppléments portent le même nom pour ce plat")
 
 
 @router.post("/plats/{pid}/archiver")
@@ -177,6 +253,74 @@ def set_disponibilite(pid: int, b: Dispo, user=Depends(require_role("gerant", "c
         if cur.rowcount == 0:
             raise HTTPException(404, "Plat introuvable ou archivé")
         return _plat(cur, pid)
+
+
+# ---------- suppléments / options de plat ----------
+@router.get("/plats/{pid}/options")
+def list_plat_options(pid: int):
+    with cursor() as cur:
+        _plat(cur, pid)
+        cur.execute(
+            "SELECT id, plat_id, groupe, nom, prix::float AS prix, actif FROM options_plat WHERE plat_id = %s ORDER BY groupe NULLS LAST, id",
+            (pid,),
+        )
+        return cur.fetchall()
+
+
+@router.post("/plats/{pid}/options", status_code=201)
+def create_plat_option(pid: int, b: PlatOptionIn):
+    groupe = b.groupe.strip() if b.groupe and b.groupe.strip() else None
+    try:
+        with cursor() as cur:
+            _plat(cur, pid)
+            cur.execute(
+                """INSERT INTO options_plat (plat_id, groupe, nom, prix, actif)
+                   VALUES (%s, %s, %s, %s, %s)
+                   RETURNING id, plat_id, groupe, nom, prix::float AS prix, actif""",
+                (pid, groupe, b.nom.strip(), b.prix, b.actif),
+            )
+            return cur.fetchone()
+    except pgerr.UniqueViolation:
+        raise HTTPException(409, "Ce supplément existe déjà pour ce plat")
+
+
+@router.patch("/options/{oid}")
+def update_plat_option(oid: int, b: PlatOptionUpdate):
+    sets, vals = [], []
+    if b.groupe is not None:
+        sets.append("groupe = %s")
+        vals.append(b.groupe.strip() or None)
+    if b.nom is not None:
+        sets.append("nom = %s")
+        vals.append(b.nom.strip())
+    if b.prix is not None:
+        sets.append("prix = %s")
+        vals.append(b.prix)
+    if b.actif is not None:
+        sets.append("actif = %s")
+        vals.append(b.actif)
+    if not sets:
+        raise HTTPException(400, "Rien à modifier")
+    try:
+        with cursor() as cur:
+            cur.execute(
+                f"UPDATE options_plat SET {', '.join(sets)} WHERE id = %s RETURNING id, plat_id, groupe, nom, prix::float AS prix, actif",
+                (*vals, oid),
+            )
+            row = cur.fetchone()
+    except pgerr.UniqueViolation:
+        raise HTTPException(409, "Ce supplément existe déjà pour ce plat")
+    if not row:
+        raise HTTPException(404, "Supplément introuvable")
+    return row
+
+
+@router.delete("/options/{oid}", status_code=204)
+def delete_plat_option(oid: int):
+    with cursor() as cur:
+        cur.execute("DELETE FROM options_plat WHERE id = %s", (oid,))
+        if cur.rowcount == 0:
+            raise HTTPException(404, "Supplément introuvable")
 
 
 # ---------- photos (corps brut de la requête, pas de dépendance multipart) ----------
@@ -279,7 +423,7 @@ def stats(period: Literal["day", "week", "month", "year"] = "day", date: Optiona
         cur.execute(f"SELECT mode::text AS mode, count(*)::int AS n FROM commandes WHERE {w} AND {valid} GROUP BY mode", (ua, ub))
         modes = {r["mode"]: r["n"] for r in cur.fetchall()}
         cur.execute(f"""SELECT extract(hour FROM created_at + make_interval(hours => %s))::int AS h, count(*)::int AS n
-                        FROM commandes WHERE {w} AND {valid} GROUP BY h ORDER BY n DESC, h LIMIT 3""", (config.TZ_HOURS, ua, ub))
+                        FROM commandes WHERE {w} AND {valid} GROUP BY h ORDER BY h""", (config.TZ_HOURS, ua, ub))
         pointe = cur.fetchall()
         cur.execute(f"""SELECT to_char(created_at + make_interval(hours => %s), %s) AS label, min(created_at) AS t,
                                count(*)::int AS commandes,
@@ -302,17 +446,38 @@ def stats(period: Literal["day", "week", "month", "year"] = "day", date: Optiona
     }
 
 
-# ---------- commandes reçues (onglet « Commandes » du gérant) ----------
+# ---------- historique des commandes (lecture seule pour le gérant) ----------
 GROUPES = {"encours": ("recue", "en_preparation", "prete"), "terminees": ("servie",), "annulees": ("annulee", "remboursee")}
 
 
 @router.get("/commandes")
-def list_commandes(statut: Literal["encours", "terminees", "annulees", "toutes"] = "encours", q: Optional[str] = None, limit: int = Query(100, ge=1, le=300)):
+def list_commandes(
+    statut: Literal["encours", "terminees", "annulees", "toutes"] = "toutes",
+    q: Optional[str] = None,
+    date_from: Optional[str] = None,
+    date_to: Optional[str] = None,
+    limit: int = Query(100, ge=1, le=300),
+):
     where, params = [], []
     if statut != "toutes":
         where.append("c.statut::text = ANY(%s)"); params.append(list(GROUPES[statut]))
     if q and q.strip():
         where.append("(c.numero ILIKE %s OR c.client_nom ILIKE %s)"); params += [f"%{q.strip()}%"] * 2
+    off = timedelta(hours=config.TZ_HOURS)
+    if date_from:
+        try:
+            d_from = datetime.strptime(date_from, "%Y-%m-%d")
+        except ValueError:
+            raise HTTPException(422, "Format date_from invalide (YYYY-MM-DD)")
+        where.append("c.created_at >= %s")
+        params.append((d_from - off).replace(tzinfo=timezone.utc))
+    if date_to:
+        try:
+            d_to = datetime.strptime(date_to, "%Y-%m-%d") + timedelta(days=1)
+        except ValueError:
+            raise HTTPException(422, "Format date_to invalide (YYYY-MM-DD)")
+        where.append("c.created_at < %s")
+        params.append((d_to - off).replace(tzinfo=timezone.utc))
     sql = f"""SELECT c.id, c.numero, c.mode::text AS mode, c.statut::text AS statut, t.numero AS table_numero, c.client_nom, c.client_telephone,
                      c.note, c.paiement_mode::text AS paiement_mode, c.paiement_statut::text AS paiement_statut,
                      c.sous_total::float AS sous_total, c.total::float AS total, c.created_at,
@@ -323,33 +488,3 @@ def list_commandes(statut: Literal["encours", "terminees", "annulees", "toutes"]
     with cursor() as cur:
         cur.execute(sql, (*params, limit))
         return cur.fetchall()
-
-
-@router.get("/commandes/resume")
-def resume_commandes():
-    """Léger, interrogé en continu par le menu latéral : badge + détection des nouvelles commandes."""
-    with cursor() as cur:
-        cur.execute("""SELECT count(*) FILTER (WHERE statut = 'recue')::int AS recues,
-                              count(*) FILTER (WHERE statut IN ('recue','en_preparation','prete'))::int AS en_cours,
-                              coalesce(max(id), 0)::int AS derniere_id FROM commandes""")
-        r = cur.fetchone()
-        cur.execute("SELECT numero FROM commandes ORDER BY id DESC LIMIT 1")
-        last = cur.fetchone()
-    return {**r, "derniere_numero": last["numero"] if last else None}
-
-
-# this should be taken off as well as the whole live orders logic
-@router.post("/commandes/{cid}/annuler")
-def annuler_commande(cid: int, user=Depends(require_role("gerant"))):
-    with cursor() as cur:
-        cur.execute("SELECT set_config('app.employe_id', %s, true)", (str(user["id"]),))
-        cur.execute("""UPDATE commandes SET statut = 'annulee',
-                              paiement_statut = CASE WHEN paiement_statut = 'paye' THEN 'rembourse'::statut_paiement ELSE paiement_statut END
-                       WHERE id = %s AND statut = 'recue' RETURNING id, numero, statut::text AS statut, paiement_statut::text AS paiement_statut""", (cid,))
-        row = cur.fetchone()
-        if not row:
-            cur.execute("SELECT 1 FROM commandes WHERE id = %s", (cid,))
-            if cur.fetchone():
-                raise HTTPException(409, "Seules les commandes « reçues » peuvent être annulées")
-            raise HTTPException(404, "Commande introuvable")
-        return row

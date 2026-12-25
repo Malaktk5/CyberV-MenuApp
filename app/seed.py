@@ -99,7 +99,13 @@ def seed_demo():
         print("[seed] Données de démonstration créées.")
 
 
+def ensure_schema():
+    with cursor() as cur:
+        cur.execute("ALTER TABLE plats ADD COLUMN IF NOT EXISTS ordre INT NOT NULL DEFAULT 0")
+
+
 def bootstrap():
+    ensure_schema()
     create_admin()
     if os.getenv("DEMO_DATA") == "1":
         seed_menu()
