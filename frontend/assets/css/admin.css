@@ -918,6 +918,28 @@ body {
     overflow-y: auto;
 }
 
+.mj-picker-top {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.mj-picker-top input {
+    flex: 1;
+    min-width: 150px;
+}
+
+.mj-picker-top select {
+    width: auto;
+    min-width: 165px;
+}
+
+.mj-row {
+    justify-content: space-between;
+    cursor: pointer;
+}
+
 .opt-row {
     padding: 0.5rem 0.65rem;
     border: 1px solid var(--line);

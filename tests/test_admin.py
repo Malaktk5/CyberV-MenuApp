@@ -68,9 +68,11 @@ def test_supplements_crud_and_public_menu(admin, anon):
     assert admin.delete(f"/api/admin/options/{opt_id}").status_code == 204
     assert admin.get(f"/api/admin/plats/{p['id']}/options").json() == []
 
-    # Menu du jour toggle
+    # Menu du jour toggle + bulk picker
     mj = admin.patch(f"/api/admin/plats/{p['id']}/menu-du-jour", json={"menu_du_jour": True}).json()
     assert mj["menu_du_jour"] is True
+    assert admin.put("/api/admin/menu-du-jour", json={"plat_ids": []}).status_code == 200
+    assert admin.put("/api/admin/menu-du-jour", json={"plat_ids": [p["id"]]}).status_code == 200
     menu_plats = {pl["id"]: pl for c in anon.get("/api/menu").json() for pl in c["plats"]}
     assert menu_plats[p["id"]]["menu_du_jour"] is True
 

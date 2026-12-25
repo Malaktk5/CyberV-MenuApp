@@ -5,7 +5,6 @@ const filters = {
     category: '',
     query: '',
     archives: false,
-    menuDuJour: false,
 };
 
 function renderOptionPills(options = []) {
@@ -39,17 +38,23 @@ export async function render(root) {
 
     const visibleDishes = dishes.filter((dish) => (
         (!filters.category || String(dish.categorie_id) === filters.category)
-        && (!filters.menuDuJour || dish.menu_du_jour)
         && (!filters.query
             || dish.nom.toLowerCase().includes(filters.query.toLowerCase()))
     ));
+
+    const dailyCount = dishes.filter((d) => !d.archive && d.menu_du_jour).length;
 
     root.innerHTML = `
         <div class="page-head">
             <div>
                 <h2>Plats &amp; Suppléments</h2>
             </div>
-            <button class="sp" id="new">+ Nouveau plat</button>
+            <div class="page-head-actions">
+                <button class="ghost" id="btnMenuJour" type="button">
+                    Menu du jour${dailyCount ? ` (${dailyCount})` : ''}
+                </button>
+                <button class="sp" id="new" type="button">+ Nouveau plat</button>
+            </div>
         </div>
 
         <div class="toolbar">
@@ -69,11 +74,6 @@ export async function render(root) {
                     >${esc(category.nom)}</option>
                 `).join('')}
             </select>
-
-            <label class="toolbar-check">
-                <input type="checkbox" id="fmj" ${filters.menuDuJour ? 'checked' : ''}>
-                Menu du jour
-            </label>
 
             <label class="toolbar-check">
                 <input type="checkbox" id="fa" ${filters.archives ? 'checked' : ''}>
@@ -124,15 +124,6 @@ export async function render(root) {
                             >
                             Disponible
                         </label>
-                        <label>
-                            <input
-                                type="checkbox"
-                                data-mj
-                                ${dish.menu_du_jour ? 'checked' : ''}
-                                ${dish.archive ? 'disabled' : ''}
-                            >
-                            Menu du jour
-                        </label>
 
                         <button class="ghost sm" data-opts>
                             Suppléments (${(dish.options || []).length})
@@ -160,16 +151,12 @@ export async function render(root) {
         render(root);
     };
 
-    root.querySelector('#fmj').onchange = (event) => {
-        filters.menuDuJour = event.target.checked;
-        render(root);
-    };
-
     root.querySelector('#fa').onchange = (event) => {
         filters.archives = event.target.checked;
         render(root);
     };
 
+    root.querySelector('#btnMenuJour').onclick = () => openMenuDuJourModal(root, categories);
     root.querySelector('#new').onclick = () => openDishForm(root, categories);
 
     root.querySelectorAll('.pcard').forEach((card) => {
@@ -187,20 +174,6 @@ export async function render(root) {
             } catch {
                 event.target.checked = !event.target.checked;
                 card.classList.toggle('off', !event.target.checked);
-            }
-        };
-
-        card.querySelector('[data-mj]').onchange = async (event) => {
-            try {
-                await api(
-                    `/api/admin/plats/${dish.id}/menu-du-jour`,
-                    'PATCH',
-                    { menu_du_jour: event.target.checked },
-                );
-                toast(event.target.checked ? 'Ajouté au Menu du jour' : 'Retiré du Menu du jour');
-                render(root);
-            } catch {
-                event.target.checked = !event.target.checked;
             }
         };
 
@@ -236,6 +209,68 @@ export async function render(root) {
             }
         };
     });
+}
+
+async function openMenuDuJourModal(root, categories) {
+    const activeDishes = await api('/api/admin/plats?archives=false');
+
+    const form = modal(
+        'Menu du jour',
+        `
+            <div class="mj-picker-top">
+                <input id="mjSearch" placeholder="Rechercher un plat…" type="search">
+                <select id="mjCat">
+                    <option value="">Toutes les catégories</option>
+                    ${categories.map((c) => `<option value="${c.id}">${esc(c.nom)}</option>`).join('')}
+                </select>
+                <button type="button" class="ghost sm" id="mjClear">Tout décocher</button>
+            </div>
+            <div class="opt-list" id="mjList">
+                ${activeDishes.map((d) => `
+                    <label class="opt-row mj-row" data-name="${esc(d.nom.toLowerCase())}" data-cat="${d.categorie_id}">
+                        <span class="opt-toggle">
+                            <input type="checkbox" name="plat_id" value="${d.id}" ${d.menu_du_jour ? 'checked' : ''}>
+                            <span>
+                                <b>${esc(d.nom)}</b>
+                                <small class="muted"> · ${esc(d.categorie)}</small>
+                            </span>
+                        </span>
+                        <span class="opt-price">${da(d.prix)}</span>
+                    </label>
+                `).join('') || '<p class="muted">Aucun plat disponible.</p>'}
+            </div>
+        `,
+        async (dialogForm) => {
+            const platIds = [...dialogForm.querySelectorAll('input[name="plat_id"]:checked')]
+                .map((el) => Number(el.value));
+            try {
+                await api('/api/admin/menu-du-jour', 'PUT', { plat_ids: platIds });
+                toast('Menu du jour mis à jour');
+                render(root);
+            } catch {
+                return false;
+            }
+        },
+    );
+
+    function filterRows() {
+        const q = form.querySelector('#mjSearch').value.trim().toLowerCase();
+        const cat = form.querySelector('#mjCat').value;
+        form.querySelectorAll('.mj-row').forEach((row) => {
+            const okName = !q || row.dataset.name.includes(q);
+            const okCat = !cat || row.dataset.cat === cat;
+            row.style.display = okName && okCat ? '' : 'none';
+        });
+    }
+
+    form.querySelector('#mjSearch').oninput = filterRows;
+    form.querySelector('#mjCat').onchange = filterRows;
+
+    form.querySelector('#mjClear').onclick = () => {
+        form.querySelectorAll('input[name="plat_id"]').forEach((cb) => {
+            cb.checked = false;
+        });
+    };
 }
 
 async function openOptionsModal(root, dish) {
@@ -421,15 +456,6 @@ export function openDishForm(root, categories, dish = null, onSaved = null, defa
                 </label>
             </div>
 
-            <label class="row">
-                <input
-                    type="checkbox"
-                    name="menu_du_jour"
-                    ${dish?.menu_du_jour ? 'checked' : ''}
-                >
-                Mettre en avant dans le Menu du jour
-            </label>
-
             <label>
                 Description
                 <textarea name="description" placeholder="Ingrédients, préparation…">${esc(dish?.description)}</textarea>
@@ -472,7 +498,7 @@ export function openDishForm(root, categories, dish = null, onSaved = null, defa
                 prix: Number(formData.get('prix')),
                 temps_preparation: Number(formData.get('temps_preparation')) || 0,
                 disponible: dialogForm.disponible.checked,
-                menu_du_jour: dialogForm.menu_du_jour.checked,
+                menu_du_jour: Boolean(dish?.menu_du_jour),
                 description: formData.get('description') || null,
                 photo_url: formData.get('photo_url') || null,
                 options: draftOptions.map((o) => ({

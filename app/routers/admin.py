@@ -57,6 +57,10 @@ class MenuDuJourIn(BaseModel):
     menu_du_jour: bool
 
 
+class MenuDuJourBulk(BaseModel):
+    plat_ids: list[int] = Field(default_factory=list)
+
+
 class PlatOptionUpdate(BaseModel):
     groupe: Optional[str] = Field(None, max_length=50)
     nom: Optional[str] = Field(None, min_length=1, max_length=100)
@@ -231,6 +235,13 @@ def set_menu_du_jour(pid: int, b: MenuDuJourIn):
         if cur.rowcount == 0:
             raise HTTPException(404, "Plat introuvable ou archivé")
         return _plat(cur, pid)
+
+
+@router.put("/menu-du-jour")
+def update_menu_du_jour_bulk(b: MenuDuJourBulk):
+    with cursor() as cur:
+        cur.execute("UPDATE plats SET menu_du_jour = (id = ANY(%s)) WHERE NOT archive", (b.plat_ids,))
+    return {"ok": True, "count": len(b.plat_ids)}
 
 
 @router.post("/plats/{pid}/archiver")
