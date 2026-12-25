@@ -25,5 +25,9 @@ def menu():
     for r in rows:
         c = cats.setdefault(r["cat_id"], {"id": r["cat_id"], "nom": r["cat_nom"], "plats": []})
         if r["id"]:
-            c["plats"].append({k: r[k] for k in ("id", "nom", "description", "prix", "photo_url", "temps_preparation", "disponible", "menu_du_jour", "options")})
+            fields = (
+                "id", "nom", "description", "prix", "photo_url",
+                "temps_preparation", "disponible", "menu_du_jour", "options",
+            )
+            c["plats"].append({k: r[k] for k in fields})
     return [c for c in cats.values() if c["plats"]]
