@@ -7,8 +7,8 @@
     <title>Administration · Yummy</title>
 
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Playfair+Display:wght@700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/assets/css/base.css?v=13">
-    <link rel="stylesheet" href="/assets/css/admin.css?v=13">
+    <link rel="stylesheet" href="/assets/css/base.css?v=25">
+    <link rel="stylesheet" href="/assets/css/admin.css?v=25">
 </head>
 
 <body>
@@ -33,19 +33,58 @@
             </div>
 
             <nav class="side-nav">
-                <a class="nav" href="#/dashboard">Tableau de bord</a>
-                <a class="nav" href="#/commandes" hidden aria-hidden="true">
-                    Commandes
-                    <span class="nbadge" id="nbadge" hidden></span>
+                <a class="nav" href="#/dashboard">
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <rect x="3" y="3" width="7" height="9" rx="1.5"/>
+                        <rect x="14" y="3" width="7" height="5" rx="1.5"/>
+                        <rect x="14" y="12" width="7" height="9" rx="1.5"/>
+                        <rect x="3" y="16" width="7" height="5" rx="1.5"/>
+                    </svg>
+                    <span>Tableau de bord</span>
                 </a>
-                <a class="nav" href="#/plats">Plats</a>
-                <a class="nav" href="#/categories">Catégories</a>
-                <a class="nav" href="#/employes">Employés</a>
+                <a class="nav" href="#/commandes">
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <circle cx="12" cy="12" r="9"/>
+                        <polyline points="12 7 12 12 15 14"/>
+                    </svg>
+                    <span>Historique</span>
+                </a>
+                <a class="nav" href="#/plats">
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/>
+                        <path d="M7 2v20"/>
+                        <path d="M21 15V2v0a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/>
+                    </svg>
+                    <span>Plats &amp; Suppléments</span>
+                </a>
+                <a class="nav" href="#/categories">
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <path d="M4 6h16M4 12h16M4 18h10"/>
+                    </svg>
+                    <span>Catégories</span>
+                </a>
+                <a class="nav" href="#/employes">
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/>
+                        <circle cx="9" cy="7" r="4"/>
+                        <path d="M22 21v-2a4 4 0 0 0-3-3.87"/>
+                        <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+                    </svg>
+                    <span>Employés</span>
+                </a>
+                <a class="nav" href="#/qr">
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <rect x="3" y="3" width="7" height="7" rx="1"/>
+                        <rect x="14" y="3" width="7" height="7" rx="1"/>
+                        <rect x="3" y="14" width="7" height="7" rx="1"/>
+                        <path d="M14 14h3v3h-3zM20 14v3h1M14 20h7"/>
+                    </svg>
+                    <span>QR Tables</span>
+                </a>
             </nav>
 
             <div class="who">
                 <span id="who"></span>
-                <button class="ghost sm sound-button" id="snd" hidden aria-hidden="true"></button>
                 <button class="ghost sm" id="out">Déconnexion</button>
             </div>
         </aside>
@@ -54,7 +93,7 @@
     </div>
 
     <dialog id="dlg"></dialog>
-    <script type="module" src="/assets/js/admin/app.js?v=13"></script>
+    <script type="module" src="/assets/js/admin/app.js?v=25"></script>
 </body>
 
 </html>

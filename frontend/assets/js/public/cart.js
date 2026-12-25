@@ -38,18 +38,27 @@ export function clearCart() {
     renderCart();
 }
 
-export function addToCart(dish) {
-    const existingItem = items.find((item) => item.id === dish.id);
+export function addToCart(dish, selectedOptions = []) {
+    const optionIds = selectedOptions.map((o) => o.id).sort((a, b) => a - b);
+    const key = `${dish.id}:${optionIds.join(',')}`;
+    const extra = selectedOptions.reduce((sum, o) => sum + Number(o.prix || 0), 0);
+    const unitPrice = Number(dish.prix) + extra;
+    const optionsLabel = selectedOptions.map((o) => o.nom).join(', ');
+    const displayName = optionsLabel ? `${dish.nom} (${optionsLabel})` : dish.nom;
+
+    const existingItem = items.find((item) => (item.key || String(item.id)) === key);
 
     if (existingItem) {
         existingItem.qty = Math.min(20, existingItem.qty + 1);
     } else {
         items.push({
+            key,
             id: dish.id,
-            nom: dish.nom,
-            prix: dish.prix,
+            nom: displayName,
+            prix: unitPrice,
             qty: 1,
             note: '',
+            option_ids: optionIds,
         });
     }
 
@@ -71,8 +80,12 @@ export function syncWithMenu(menu) {
 
     items.forEach((item) => {
         const dish = availableDishes.get(item.id);
-        item.nom = dish.nom;
-        item.prix = dish.prix;
+        const optIds = item.option_ids || [];
+        const activeOpts = (dish.options || []).filter((o) => optIds.includes(o.id));
+        const extra = activeOpts.reduce((sum, o) => sum + Number(o.prix || 0), 0);
+        const label = activeOpts.map((o) => o.nom).join(', ');
+        item.nom = label ? `${dish.nom} (${label})` : dish.nom;
+        item.prix = Number(dish.prix) + extra;
     });
 
     if (items.length !== previousLength) {

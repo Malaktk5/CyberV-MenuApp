@@ -48,6 +48,38 @@ def test_plat_crud_availability_archive(admin):
     assert admin.delete(f"/api/admin/categories/{cat['id']}").status_code == 204
 
 
+def test_supplements_crud_and_public_menu(admin, anon):
+    cat = admin.post("/api/admin/categories", json={"nom": "ZZ_TEST_SupCat"}).json()
+    p = admin.post("/api/admin/plats", json={
+        "categorie_id": cat["id"],
+        "nom": "ZZ_TEST_SupPlat",
+        "prix": 800,
+        "options": [{"nom": "Fromage", "prix": 100, "actif": True}],
+    }).json()
+    assert len(p["options"]) == 1 and p["options"][0]["nom"] == "Fromage"
+
+    opt_id = p["options"][0]["id"]
+    patched = admin.patch(f"/api/admin/options/{opt_id}", json={"nom": "Double Fromage", "prix": 150}).json()
+    assert patched["nom"] == "Double Fromage" and patched["prix"] == 150
+
+    menu_plats = {pl["id"]: pl for c in anon.get("/api/menu").json() for pl in c["plats"]}
+    assert menu_plats[p["id"]]["options"][0]["nom"] == "Double Fromage"
+
+    assert admin.delete(f"/api/admin/options/{opt_id}").status_code == 204
+    assert admin.get(f"/api/admin/plats/{p['id']}/options").json() == []
+
+    # Menu du jour toggle + bulk picker
+    mj = admin.patch(f"/api/admin/plats/{p['id']}/menu-du-jour", json={"menu_du_jour": True}).json()
+    assert mj["menu_du_jour"] is True
+    assert admin.put("/api/admin/menu-du-jour", json={"plat_ids": []}).status_code == 200
+    assert admin.put("/api/admin/menu-du-jour", json={"plat_ids": [p["id"]]}).status_code == 200
+    menu_plats = {pl["id"]: pl for c in anon.get("/api/menu").json() for pl in c["plats"]}
+    assert menu_plats[p["id"]]["menu_du_jour"] is True
+
+    assert admin.delete(f"/api/admin/plats/{p['id']}").status_code == 204
+    assert admin.delete(f"/api/admin/categories/{cat['id']}").status_code == 204
+
+
 def test_category_rules(admin):
     cat = admin.post("/api/admin/categories", json={"nom": "ZZ_TEST_Dup"}).json()
     assert admin.post("/api/admin/categories", json={"nom": "ZZ_TEST_Dup"}).status_code == 409

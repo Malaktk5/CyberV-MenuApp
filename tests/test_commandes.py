@@ -33,12 +33,11 @@ def test_dine_in_order_and_manager_receives_it(plat, anon):
     assert r.status_code == 201
     d = r.json()
     assert d["numero"].startswith("CMD-") and d["total"] == 1000 and d["statut"] == "recue" and d["paiement_statut"] == "en_attente"
-    # le gérant la voit dans « Commandes » avec la note et le commentaire de ligne
+    # le gérant la voit dans l'historique en lecture seule avec la note et le commentaire de ligne
     liste = {o["numero"]: o for o in g.get("/api/admin/commandes?statut=encours").json()}
     o = liste[d["numero"]]
     assert o["note"] == NOTE and o["table_numero"] == 1 and o["lignes"][0]["commentaire"] == "sans oignons" and o["lignes"][0]["quantite"] == 2
-    assert g.get("/api/admin/commandes/resume").json()["recues"] >= 1
-    assert d["numero"] in {x["numero"] for x in g.get(f"/api/admin/commandes?statut=toutes&q={d['numero']}").json()}
+    assert d["numero"] in {x["numero"] for x in g.get(f"/api/admin/commandes?q={d['numero']}").json()}
 
 
 def test_takeaway_and_card_payment_is_simulated(plat, anon):
@@ -93,24 +92,25 @@ def test_tracking_by_token(plat, anon):
     assert c.get(f"/api/commandes/suivi/{uuid.uuid4()}").status_code == 404
 
 
-def test_admin_orders_require_manager(anon, login_as):
+def test_admin_orders_require_manager_and_no_cancel(anon, login_as, plat):
+    g, p = plat
     assert anon.get("/api/admin/commandes").status_code == 401
     assert login_as("serveur").get("/api/admin/commandes").status_code == 403
+    assert login_as("caissier").get("/api/admin/commandes").status_code == 403
+    d = order(anon, p).json()
+    assert d["numero"] in {x["numero"] for x in g.get("/api/admin/commandes").json()}
+    # L'annulation depuis l'espace gérant a été supprimée (remplacée par la caisse)
+    assert g.post("/api/admin/commandes/1/annuler").status_code in (404, 405)
+    assert g.get("/api/admin/commandes/resume").status_code in (404, 422)
 
 
-def test_manager_cancel_rules(plat, anon, make_order, get_order, get_history):
+def test_order_with_supplements(plat, anon):
     g, p = plat
-    c = anon
-    paid = order(c, p, paiement_mode="en_ligne").json()
-    paid_id = get_order(paid["numero"])["id"]
-    r = g.post(f"/api/admin/commandes/{paid_id}/annuler")
-    assert r.status_code == 200
-    assert r.json()["statut"] == "annulee"
-    assert r.json()["paiement_statut"] == "rembourse"
-    assert g.post(f"/api/admin/commandes/{paid_id}/annuler").status_code == 409
-    assert g.post("/api/admin/commandes/99999999/annuler").status_code == 404
-    assert c.get(f"/api/commandes/suivi/{paid['suivi_token']}").json()["statut"] == "annulee"
-    assert get_history(paid_id)[-1]["nouveau_statut"] == "annulee"
-
-    d = make_order(statut="en_preparation")
-    assert g.post(f"/api/admin/commandes/{d['id']}/annuler").status_code == 409
+    opt = g.post(f"/api/admin/plats/{p['id']}/options", json={"nom": "Fromage en plus", "prix": 150}).json()
+    r = anon.post("/api/commandes", json={
+        "mode": "sur_place",
+        "table_numero": 1,
+        "lignes": [{"plat_id": p["id"], "quantite": 2, "option_ids": [opt["id"]]}],
+    })
+    assert r.status_code == 201
+    assert r.json()["total"] == 1300  # (500 + 150) * 2

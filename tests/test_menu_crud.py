@@ -89,7 +89,7 @@ def test_public_menu_structure_and_content(admin, anon, cat):
     assert all(c["plats"] for c in categories)  # les catégories vides ne sont pas renvoyées
     mine = next(c for c in categories if c["id"] == cat["id"])
     plat = next(x for x in mine["plats"] if x["id"] == p["id"])
-    assert set(plat) == {"id", "nom", "description", "prix", "photo_url", "temps_preparation", "disponible"}
+    assert set(plat) == {"id", "nom", "description", "prix", "photo_url", "temps_preparation", "disponible", "menu_du_jour", "options"}
     assert isinstance(plat["prix"], float)
 
 

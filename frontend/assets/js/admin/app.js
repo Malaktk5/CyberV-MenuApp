@@ -1,11 +1,12 @@
 import { api } from '../shared/api.js';
-import { $, esc, toast, beep, soundOn, setSound } from '../shared/utils.js';
+import { $, esc } from '../shared/utils.js';
 
 import * as dashboard from './dashboard.js';
 import * as plats from './plats.js';
 import * as categories from './categories.js';
 import * as employes from './employes.js';
 import * as commandes from './commandes.js';
+import * as qr from './qr.js';
 
 const routes = {
     dashboard,
@@ -13,6 +14,7 @@ const routes = {
     plats,
     categories,
     employes,
+    qr,
 };
 
 async function route() {
@@ -61,45 +63,3 @@ if (adminSide && sideToggle) {
 
 window.addEventListener('hashchange', route);
 route();
-
-const soundButton = $('#snd');
-
-function updateSoundLabel() {
-    soundButton.textContent = soundOn() ? 'Son activé' : 'Son coupé';
-}
-
-updateSoundLabel();
-
-soundButton.onclick = () => {
-    setSound(!soundOn());
-    updateSoundLabel();
-    beep();
-};
-
-let lastOrderId = null;
-
-async function pollForNewOrders() {
-    try {
-        const summary = await api(
-            '/api/admin/commandes/resume',
-            'GET',
-            undefined,
-            { quiet: true },
-        );
-
-        $('#nbadge').textContent = summary.recues;
-        $('#nbadge').hidden = !summary.recues;
-
-        if (lastOrderId !== null && summary.derniere_id > lastOrderId) {
-            beep();
-            toast(`Nouvelle commande ${summary.derniere_numero}`);
-        }
-
-        lastOrderId = summary.derniere_id;
-    } catch {
-        // The next polling cycle retries automatically.
-    }
-}
-
-pollForNewOrders();
-setInterval(pollForNewOrders, 5000);
