@@ -38,6 +38,7 @@ class PlatIn(BaseModel):
     photo_url: Optional[str] = None
     temps_preparation: int = Field(10, ge=0)
     disponible: bool = True
+    menu_du_jour: bool = False
     options: Optional[list[PlatOptionIn]] = None
 
     @field_validator("photo_url")
@@ -50,6 +51,10 @@ class PlatIn(BaseModel):
 
 class Dispo(BaseModel):
     disponible: bool
+
+
+class MenuDuJourIn(BaseModel):
+    menu_du_jour: bool
 
 
 class PlatOptionUpdate(BaseModel):
@@ -134,7 +139,7 @@ def delete_categorie(cid: int):
 
 # ---------- plats ----------
 PLAT_SQL = """SELECT p.id, p.categorie_id, c.nom AS categorie, p.nom, p.description, p.prix::float AS prix, p.photo_url,
-                     p.temps_preparation, p.disponible, p.archive,
+                     p.temps_preparation, p.disponible, p.archive, p.menu_du_jour,
                      coalesce((
                          SELECT json_agg(
                              json_build_object('id', o.id, 'groupe', o.groupe, 'nom', o.nom, 'prix', o.prix::float, 'actif', o.actif)
@@ -190,9 +195,9 @@ def _sync_plat_options(cur, pid: int, options: Optional[list[PlatOptionIn]]):
 def create_plat(b: PlatIn):
     try:
         with cursor() as cur:
-            cur.execute("""INSERT INTO plats (categorie_id, nom, description, prix, photo_url, temps_preparation, disponible)
-                           VALUES (%s, %s, %s, %s, %s, %s, %s) RETURNING id""",
-                        (b.categorie_id, b.nom.strip(), b.description, b.prix, b.photo_url, b.temps_preparation, b.disponible))
+            cur.execute("""INSERT INTO plats (categorie_id, nom, description, prix, photo_url, temps_preparation, disponible, menu_du_jour)
+                           VALUES (%s, %s, %s, %s, %s, %s, %s, %s) RETURNING id""",
+                        (b.categorie_id, b.nom.strip(), b.description, b.prix, b.photo_url, b.temps_preparation, b.disponible, b.menu_du_jour))
             pid = cur.fetchone()["id"]
             _sync_plat_options(cur, pid, b.options)
             return _plat(cur, pid)
@@ -207,8 +212,8 @@ def update_plat(pid: int, b: PlatIn):
     try:
         with cursor() as cur:
             cur.execute("""UPDATE plats SET categorie_id=%s, nom=%s, description=%s, prix=%s, photo_url=%s,
-                           temps_preparation=%s, disponible=%s WHERE id=%s""",
-                        (b.categorie_id, b.nom.strip(), b.description, b.prix, b.photo_url, b.temps_preparation, b.disponible, pid))
+                           temps_preparation=%s, disponible=%s, menu_du_jour=%s WHERE id=%s""",
+                        (b.categorie_id, b.nom.strip(), b.description, b.prix, b.photo_url, b.temps_preparation, b.disponible, b.menu_du_jour, pid))
             if cur.rowcount == 0:
                 raise HTTPException(404, "Plat introuvable")
             _sync_plat_options(cur, pid, b.options)
@@ -217,6 +222,15 @@ def update_plat(pid: int, b: PlatIn):
         raise HTTPException(422, "Catégorie inconnue")
     except pgerr.UniqueViolation:
         raise HTTPException(409, "Deux suppléments portent le même nom pour ce plat")
+
+
+@router.patch("/plats/{pid}/menu-du-jour")
+def set_menu_du_jour(pid: int, b: MenuDuJourIn):
+    with cursor() as cur:
+        cur.execute("UPDATE plats SET menu_du_jour = %s WHERE id = %s AND NOT archive", (b.menu_du_jour, pid))
+        if cur.rowcount == 0:
+            raise HTTPException(404, "Plat introuvable ou archivé")
+        return _plat(cur, pid)
 
 
 @router.post("/plats/{pid}/archiver")

@@ -35,7 +35,7 @@ function dishCard(dish) {
                     <span class="price">${da(dish.prix)}</span>
                     ${dish.disponible
                         ? `<button class="add-to-cart" data-add="${dish.id}" aria-label="Ajouter ${esc(dish.nom)} au panier">
-                               <span class="add-label">Ajouter au panier</span>
+                               <span class="add-label">${dish.options?.length ? 'Personnaliser' : 'Ajouter au panier'}</span>
                                <svg class="add-short" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true">
                                    <path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/>
                                </svg>
@@ -70,7 +70,26 @@ function drawMenu() {
         }))
         .filter((category) => category.plats.length);
 
-    $('#menuList').innerHTML = visibleCategories
+    const dailySpecials = selectedCategory === 'all'
+        ? visibleCategories
+            .flatMap((c) => c.plats)
+            .filter((dish) => dish.menu_du_jour && dish.disponible)
+        : [];
+
+    const dailyHtml = dailySpecials.length
+        ? `
+            <div class="category">
+                <h2 class="category-title">Menu du jour</h2>
+                <div class="title-line"></div>
+
+                <div class="card-container">
+                    ${dailySpecials.map(dishCard).join('')}
+                </div>
+            </div>
+        `
+        : '';
+
+    $('#menuList').innerHTML = dailyHtml + visibleCategories
         .map((category) => `
             <div class="category">
                 <h2 class="category-title">${esc(category.nom)}</h2>

@@ -10,7 +10,7 @@ def menu():
     with cursor() as cur:
         cur.execute("""
             SELECT c.id AS cat_id, c.nom AS cat_nom, p.id, p.nom, p.description, p.prix::float AS prix,
-                   p.photo_url, p.temps_preparation, p.disponible,
+                   p.photo_url, p.temps_preparation, p.disponible, p.menu_du_jour,
                    coalesce((
                        SELECT json_agg(
                            json_build_object('id', o.id, 'nom', o.nom, 'prix', o.prix::float)
@@ -25,5 +25,5 @@ def menu():
     for r in rows:
         c = cats.setdefault(r["cat_id"], {"id": r["cat_id"], "nom": r["cat_nom"], "plats": []})
         if r["id"]:
-            c["plats"].append({k: r[k] for k in ("id", "nom", "description", "prix", "photo_url", "temps_preparation", "disponible", "options")})
+            c["plats"].append({k: r[k] for k in ("id", "nom", "description", "prix", "photo_url", "temps_preparation", "disponible", "menu_du_jour", "options")})
     return [c for c in cats.values() if c["plats"]]

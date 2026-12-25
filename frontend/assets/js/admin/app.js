@@ -6,6 +6,7 @@ import * as plats from './plats.js';
 import * as categories from './categories.js';
 import * as employes from './employes.js';
 import * as commandes from './commandes.js';
+import * as qr from './qr.js';
 
 const routes = {
     dashboard,
@@ -13,6 +14,7 @@ const routes = {
     plats,
     categories,
     employes,
+    qr,
 };
 
 async function route() {

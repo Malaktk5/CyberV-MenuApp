@@ -102,6 +102,7 @@ def seed_demo():
 def ensure_schema():
     with cursor() as cur:
         cur.execute("ALTER TABLE plats ADD COLUMN IF NOT EXISTS ordre INT NOT NULL DEFAULT 0")
+        cur.execute("ALTER TABLE plats ADD COLUMN IF NOT EXISTS menu_du_jour BOOLEAN NOT NULL DEFAULT FALSE")
 
 
 def bootstrap():
