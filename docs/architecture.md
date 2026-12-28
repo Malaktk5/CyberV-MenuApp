@@ -68,7 +68,9 @@ Deux volumes Docker persistent les données : `postgres_data` (base) et `uploads
 | `admin.staff` | `/api/staff` | `gerant` et `cuisinier` | Disponibilité d'un plat. |
 | `ws` | `/ws`, `/ws-test` | public | WebSocket et page de test. |
 | (dans `main.py`) | `/health`, `/metrics` | public | Supervision (voir « Observabilité » ci-dessous). |
-| `salle`, `caisse`, `qr` | — | — | **Fichiers vides**, pas encore implémentés. |
+| `caisse` | `/api/caisse` | rôle `caissier` | Commandes à encaisser et payées, validation du paiement en espèces, annulation. |
+| `qr` | `/api/admin/qr`, `/api/staff/qr` | `gerant` ; lecture : `gerant`, `serveur`, `caissier` | Tables et QR codes. |
+| `salle` | — | — | **Fichier vide**, pas encore implémenté. |
 
 La liste complète et exacte des routes est dans [`openapi.json`](openapi.json).
 
@@ -87,7 +89,7 @@ Les routeurs utilisent `psycopg2` avec des requêtes SQL paramétrées, sans ORM
 ### Redis et WebSocket
 
 * `GET /ws` (WebSocket) : à la connexion, le serveur s'abonne au canal Redis `ws:broadcast`. Un message `ping` reçoit la réponse `pong` ; tout autre message est publié sur le canal et diffusé à tous les clients connectés.
-* **Limite actuelle :** aucun routeur métier ne publie sur ce canal. Les changements de statut ne sont donc pas poussés par WebSocket : l'écran cuisine interroge `/api/cuisine/commandes` toutes les 10 secondes, et la liste des commandes du gérant toutes les 5 secondes.
+* Les routeurs publient les événements `order_created`, `order_status_changed` et `order_paid`. Les écrans cuisine et caisse s'y abonnent et se rafraîchissent aussi toutes les 30 secondes, au cas où le WebSocket serait coupé.
 
 ### Observabilité
 
@@ -168,7 +170,7 @@ Elles sont définies dans `TRANSITIONS` (`app/order_status.py`) et valables pour
 | `recue` | `en_preparation` | `cuisinier` | Écran cuisine |
 | `en_preparation` | `prete` | `cuisinier` | Écran cuisine |
 | `prete` | `servie` | `serveur` | API seulement (l'écran salle n'existe pas) |
-| `recue` | `annulee` | `client` (par jeton de suivi), `caissier` | Page de suivi du client ; pas d'écran caisse |
+| `recue` | `annulee` | `client` (par jeton de suivi), `caissier` | Page de suivi du client ; écran caisse |
 
 ```mermaid
 stateDiagram-v2
@@ -294,7 +296,7 @@ S'exécute après `publish`, uniquement sur un push sur `main`. Sur le runner Gi
 
 ## 9. Mise à jour de ce document
 
-Ce document reflète le dépôt au moment de son écriture. À mettre à jour lorsque les routeurs `salle`, `caisse` et `qr` sont implémentés, lorsqu'une route ou un statut change, ou lorsque le workflow CI change.
+Ce document reflète le dépôt au moment de son écriture. À mettre à jour lorsque le routeur `salle` est implémenté, lorsqu'une route ou un statut change, ou lorsque le workflow CI change.
 
 ### Régénérer `docs/openapi.json`
 

@@ -25,7 +25,7 @@ Yummy numérise la prise de commande d'un restaurant : le client commande depuis
 
 La **livraison**, le **stock** et les **avis clients** ont été retirés du périmètre.
 
-Les écrans **salle** et **caisse** et la génération des **QR codes de table** ne sont **pas encore implémentés** : leurs routeurs (`app/routers/salle.py`, `caisse.py`, `qr.py`) sont des fichiers vides. Le passage au statut « servie » existe côté API (rôle `serveur`) mais n'a pas encore d'écran.
+L'écran **salle** n'est **pas encore implémenté** : son routeur (`app/routers/salle.py`) est vide. Le passage au statut « servie » existe côté API (rôle `serveur`) mais n'a pas encore d'écran. L'écran **caisse** permet de valider les paiements en espèces et d'annuler une commande tant qu'elle est « reçue ».
 
 ### Acteurs
 

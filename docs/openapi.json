@@ -10,15 +10,38 @@
             "type": "string"
           },
           "ordre": {
-            "default": 0,
-            "title": "Ordre",
-            "type": "integer"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ordre"
           }
         },
         "required": [
           "nom"
         ],
         "title": "CategorieIn",
+        "type": "object"
+      },
+      "CategorieReorder": {
+        "properties": {
+          "ids": {
+            "items": {
+              "type": "integer"
+            },
+            "minItems": 1,
+            "title": "Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "ids"
+        ],
+        "title": "CategorieReorder",
         "type": "object"
       },
       "CommandeIn": {
@@ -246,6 +269,14 @@
             ],
             "title": "Commentaire"
           },
+          "option_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 20,
+            "title": "Option Ids",
+            "type": "array"
+          },
           "plat_id": {
             "title": "Plat Id",
             "type": "integer"
@@ -282,6 +313,32 @@
         "title": "Login",
         "type": "object"
       },
+      "MenuDuJourBulk": {
+        "properties": {
+          "plat_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Plat Ids",
+            "type": "array"
+          }
+        },
+        "title": "MenuDuJourBulk",
+        "type": "object"
+      },
+      "MenuDuJourIn": {
+        "properties": {
+          "menu_du_jour": {
+            "title": "Menu Du Jour",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "menu_du_jour"
+        ],
+        "title": "MenuDuJourIn",
+        "type": "object"
+      },
       "PlatIn": {
         "properties": {
           "categorie_id": {
@@ -304,11 +361,30 @@
             "title": "Disponible",
             "type": "boolean"
           },
+          "menu_du_jour": {
+            "default": false,
+            "title": "Menu Du Jour",
+            "type": "boolean"
+          },
           "nom": {
             "maxLength": 150,
             "minLength": 1,
             "title": "Nom",
             "type": "string"
+          },
+          "options": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/PlatOptionIn"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Options"
           },
           "photo_url": {
             "anyOf": [
@@ -341,6 +417,120 @@
         "title": "PlatIn",
         "type": "object"
       },
+      "PlatOptionIn": {
+        "properties": {
+          "actif": {
+            "default": true,
+            "title": "Actif",
+            "type": "boolean"
+          },
+          "groupe": {
+            "anyOf": [
+              {
+                "maxLength": 50,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Groupe"
+          },
+          "nom": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Nom",
+            "type": "string"
+          },
+          "prix": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Prix",
+            "type": "number"
+          }
+        },
+        "required": [
+          "nom"
+        ],
+        "title": "PlatOptionIn",
+        "type": "object"
+      },
+      "PlatOptionUpdate": {
+        "properties": {
+          "actif": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actif"
+          },
+          "groupe": {
+            "anyOf": [
+              {
+                "maxLength": 50,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Groupe"
+          },
+          "nom": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nom"
+          },
+          "prix": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prix"
+          }
+        },
+        "title": "PlatOptionUpdate",
+        "type": "object"
+      },
+      "PlatReorder": {
+        "properties": {
+          "categorie_id": {
+            "title": "Categorie Id",
+            "type": "integer"
+          },
+          "ids": {
+            "items": {
+              "type": "integer"
+            },
+            "minItems": 1,
+            "title": "Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "categorie_id",
+          "ids"
+        ],
+        "title": "PlatReorder",
+        "type": "object"
+      },
       "StatusPayload": {
         "properties": {
           "statut": {
@@ -352,6 +542,76 @@
           "statut"
         ],
         "title": "StatusPayload",
+        "type": "object"
+      },
+      "TableIn": {
+        "properties": {
+          "active": {
+            "default": true,
+            "title": "Active",
+            "type": "boolean"
+          },
+          "capacite": {
+            "default": 2,
+            "maximum": 20.0,
+            "minimum": 1.0,
+            "title": "Capacite",
+            "type": "integer"
+          },
+          "numero": {
+            "maximum": 200.0,
+            "minimum": 1.0,
+            "title": "Numero",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "numero"
+        ],
+        "title": "TableIn",
+        "type": "object"
+      },
+      "TableUpdate": {
+        "properties": {
+          "active": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active"
+          },
+          "capacite": {
+            "anyOf": [
+              {
+                "maximum": 20.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Capacite"
+          },
+          "numero": {
+            "anyOf": [
+              {
+                "maximum": 200.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Numero"
+          }
+        },
+        "title": "TableUpdate",
         "type": "object"
       },
       "ValidationError": {
@@ -458,6 +718,45 @@
         ]
       }
     },
+    "/api/admin/categories/reorder": {
+      "post": {
+        "operationId": "reorder_categories_api_admin_categories_reorder_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CategorieReorder"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reorder Categories",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/api/admin/categories/{cid}": {
       "delete": {
         "operationId": "delete_categorie_api_admin_categories__cid__delete",
@@ -550,7 +849,7 @@
             "name": "statut",
             "required": false,
             "schema": {
-              "default": "encours",
+              "default": "toutes",
               "enum": [
                 "encours",
                 "terminees",
@@ -575,6 +874,38 @@
                 }
               ],
               "title": "Q"
+            }
+          },
+          {
+            "in": "query",
+            "name": "date_from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Date From"
+            }
+          },
+          {
+            "in": "query",
+            "name": "date_to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Date To"
             }
           },
           {
@@ -611,66 +942,6 @@
           }
         },
         "summary": "List Commandes",
-        "tags": [
-          "admin"
-        ]
-      }
-    },
-    "/api/admin/commandes/resume": {
-      "get": {
-        "description": "Léger, interrogé en continu par le menu latéral : badge + détection des nouvelles commandes.",
-        "operationId": "resume_commandes_api_admin_commandes_resume_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "summary": "Resume Commandes",
-        "tags": [
-          "admin"
-        ]
-      }
-    },
-    "/api/admin/commandes/{cid}/annuler": {
-      "post": {
-        "operationId": "annuler_commande_api_admin_commandes__cid__annuler_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "cid",
-            "required": true,
-            "schema": {
-              "title": "Cid",
-              "type": "integer"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Annuler Commande",
         "tags": [
           "admin"
         ]
@@ -782,6 +1053,128 @@
         ]
       }
     },
+    "/api/admin/menu-du-jour": {
+      "put": {
+        "operationId": "update_menu_du_jour_bulk_api_admin_menu_du_jour_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MenuDuJourBulk"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Menu Du Jour Bulk",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/options/{oid}": {
+      "delete": {
+        "operationId": "delete_plat_option_api_admin_options__oid__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "oid",
+            "required": true,
+            "schema": {
+              "title": "Oid",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Plat Option",
+        "tags": [
+          "admin"
+        ]
+      },
+      "patch": {
+        "operationId": "update_plat_option_api_admin_options__oid__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "oid",
+            "required": true,
+            "schema": {
+              "title": "Oid",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlatOptionUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Plat Option",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/api/admin/plats": {
       "get": {
         "operationId": "list_plats_api_admin_plats_get",
@@ -855,6 +1248,45 @@
           }
         },
         "summary": "Create Plat",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/plats/reorder": {
+      "post": {
+        "operationId": "reorder_plats_api_admin_plats_reorder_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlatReorder"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reorder Plats",
         "tags": [
           "admin"
         ]
@@ -983,6 +1415,144 @@
         ]
       }
     },
+    "/api/admin/plats/{pid}/menu-du-jour": {
+      "patch": {
+        "operationId": "set_menu_du_jour_api_admin_plats__pid__menu_du_jour_patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pid",
+            "required": true,
+            "schema": {
+              "title": "Pid",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MenuDuJourIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Menu Du Jour",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/plats/{pid}/options": {
+      "get": {
+        "operationId": "list_plat_options_api_admin_plats__pid__options_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pid",
+            "required": true,
+            "schema": {
+              "title": "Pid",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Plat Options",
+        "tags": [
+          "admin"
+        ]
+      },
+      "post": {
+        "operationId": "create_plat_option_api_admin_plats__pid__options_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pid",
+            "required": true,
+            "schema": {
+              "title": "Pid",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlatOptionIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Plat Option",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/api/admin/plats/{pid}/restaurer": {
       "post": {
         "operationId": "restaurer_api_admin_plats__pid__restaurer_post",
@@ -1020,6 +1590,195 @@
         "summary": "Restaurer",
         "tags": [
           "admin"
+        ]
+      }
+    },
+    "/api/admin/qr/tables": {
+      "get": {
+        "operationId": "list_table_qrs_api_admin_qr_tables_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Table Qrs",
+        "tags": [
+          "qr"
+        ]
+      },
+      "post": {
+        "operationId": "create_table_api_admin_qr_tables_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TableIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Table",
+        "tags": [
+          "qr"
+        ]
+      }
+    },
+    "/api/admin/qr/tables/{table_id}": {
+      "delete": {
+        "operationId": "delete_table_api_admin_qr_tables__table_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "table_id",
+            "required": true,
+            "schema": {
+              "title": "Table Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Table",
+        "tags": [
+          "qr"
+        ]
+      },
+      "patch": {
+        "operationId": "update_table_api_admin_qr_tables__table_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "table_id",
+            "required": true,
+            "schema": {
+              "title": "Table Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TableUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Table",
+        "tags": [
+          "qr"
+        ]
+      }
+    },
+    "/api/admin/qr/{table_number}": {
+      "get": {
+        "operationId": "get_table_qr_api_admin_qr__table_number__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "table_number",
+            "required": true,
+            "schema": {
+              "title": "Table Number",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "download",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Download",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Table Qr",
+        "tags": [
+          "qr"
         ]
       }
     },
@@ -1174,6 +1933,108 @@
         "summary": "Me",
         "tags": [
           "auth"
+        ]
+      }
+    },
+    "/api/caisse/commandes": {
+      "get": {
+        "description": "Commandes à encaisser en espèces et commandes déjà payées, les plus anciennes en premier.\n\nUne commande servie mais non payée reste à encaisser. Une commande servie et payée\ndisparaît le lendemain.",
+        "operationId": "list_cashier_orders_api_caisse_commandes_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Cashier Orders",
+        "tags": [
+          "caisse"
+        ]
+      }
+    },
+    "/api/caisse/commandes/{order_id}/annuler": {
+      "post": {
+        "description": "Annule une commande tant qu'elle est « reçue » (un paiement déjà encaissé passe à « remboursé »).",
+        "operationId": "cancel_order_api_caisse_commandes__order_id__annuler_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "title": "Order Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Cancel Order",
+        "tags": [
+          "caisse"
+        ]
+      }
+    },
+    "/api/caisse/commandes/{order_id}/paiement": {
+      "post": {
+        "description": "Valide le paiement en espèces d'une commande.",
+        "operationId": "validate_cash_payment_api_caisse_commandes__order_id__paiement_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "title": "Order Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Validate Cash Payment",
+        "tags": [
+          "caisse"
         ]
       }
     },
@@ -1414,6 +2275,75 @@
         "summary": "Set Disponibilite",
         "tags": [
           "staff"
+        ]
+      }
+    },
+    "/api/staff/qr/tables": {
+      "get": {
+        "operationId": "list_staff_table_qrs_api_staff_qr_tables_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Staff Table Qrs",
+        "tags": [
+          "qr"
+        ]
+      }
+    },
+    "/api/staff/qr/{table_number}": {
+      "get": {
+        "operationId": "get_staff_table_qr_api_staff_qr__table_number__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "table_number",
+            "required": true,
+            "schema": {
+              "title": "Table Number",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "download",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Download",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Staff Table Qr",
+        "tags": [
+          "qr"
         ]
       }
     },
