@@ -1,8 +1,9 @@
+
 """F3: dining-room and hall screen."""
 from fastapi import APIRouter, Depends
 
 from app.db import cursor
-from app.order_status import change_status
+from app.order_status import change_status, publish_status_event
 from app.security import require_role
 
 router = APIRouter(prefix="/api/salle", tags=["salle"])
@@ -36,10 +37,19 @@ def tableau(_user=WAITER_ONLY):
     for t in tables:
         t["commandes"] = [c for c in commandes if c["mode"] == "sur_place" and c["table_id"] == t["id"]]
         t["etat"] = _etat(t["commandes"])
-    return {"tables": tables, "a_emporter": [c for c in commandes if c["mode"] == "a_emporter"]}
+
+    return {
+        "tables": tables,
+        "a_emporter": [c for c in commandes if c["mode"] == "a_emporter"],
+    }
 
 
 @router.post("/commandes/{order_id}/servie")
 def servir(order_id: int, user=WAITER_ONLY):
     with cursor() as cur:
-        return change_status(cur, order_id, "servie", user)
+        result = change_status(cur, order_id, "servie", user)
+
+    # Publish only after the database transaction has committed.
+    publish_status_event(result)
+
+    return result

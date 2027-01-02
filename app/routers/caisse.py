@@ -1,3 +1,4 @@
+
 """F4: cashier payments and order cancellations."""
 import logging
 from datetime import datetime, time
@@ -6,7 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException
 
 from app import config
 from app.db import cursor
-from app.order_status import change_status
+from app.order_status import change_status, publish_status_event
 from app.routers.ws import publish_event
 from app.security import require_role
 
@@ -43,7 +44,11 @@ def list_cashier_orders(_user=CASHIER_ONLY):
     Une commande servie mais non payée reste à encaisser. Une commande servie et payée
     disparaît le lendemain.
     """
-    today = datetime.combine(datetime.now(config.LOCAL_TZ).date(), time.min, tzinfo=config.LOCAL_TZ)
+    today = datetime.combine(
+        datetime.now(config.LOCAL_TZ).date(),
+        time.min,
+        tzinfo=config.LOCAL_TZ,
+    )
     with cursor() as cur:
         cur.execute(
             """
@@ -96,16 +101,30 @@ def validate_cash_payment(order_id: int, user=CASHIER_ONLY):
         if order["paiement_statut"] != "en_attente":
             raise HTTPException(409, "Cette commande est déjà payée")
 
-        cur.execute("UPDATE commandes SET paiement_statut = 'paye' WHERE id = %s", (order_id,))
+        cur.execute(
+            "UPDATE commandes SET paiement_statut = 'paye' WHERE id = %s",
+            (order_id,),
+        )
 
     # Published after the commit, so that screens reload the new state.
     logger.info("Cash payment validated order_id=%s employee_id=%s", order_id, user["id"])
     publish_event("order_paid", id=order_id, numero=order["numero"])
-    return {"id": order_id, "numero": order["numero"], "paiement_statut": "paye", "total": order["total"]}
+
+    return {
+        "id": order_id,
+        "numero": order["numero"],
+        "paiement_statut": "paye",
+        "total": order["total"],
+    }
 
 
 @router.post("/commandes/{order_id}/annuler")
 def cancel_order(order_id: int, user=CASHIER_ONLY):
     """Annule une commande tant qu'elle est « reçue » (un paiement déjà encaissé passe à « remboursé »)."""
     with cursor() as cur:
-        return change_status(cur, order_id, "annulee", user)
+        result = change_status(cur, order_id, "annulee", user)
+
+    # Publish only after the database transaction has committed.
+    publish_status_event(result)
+
+    return result

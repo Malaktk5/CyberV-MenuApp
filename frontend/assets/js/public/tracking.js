@@ -1,3 +1,4 @@
+
 import { da, esc } from '../shared/utils.js';
 import { subscribeEvents } from '../shared/ws.js';
 
@@ -22,6 +23,7 @@ let loading = false;
 let cancelInProgress = false;
 let finished = false;
 let cancelError = '';
+let stopEvents = null;
 
 function orderModeLabel(order) {
     if (order.mode === 'sur_place') {
@@ -270,24 +272,43 @@ async function loadTrackingPage() {
         finished = true;
     } finally {
         loading = false;
+
         if (!finished) {
             refreshTimer = window.setTimeout(loadTrackingPage, 5000);
-        } else if (refreshTimer) {
-            window.clearTimeout(refreshTimer);
+        } else {
+            if (refreshTimer) {
+                window.clearTimeout(refreshTimer);
+                refreshTimer = null;
+            }
+
+            stopEvents?.();
         }
     }
 }
 
 loadTrackingPage();
 
-const stopEvents = subscribeEvents((ev) => {
-    if (ev.type === 'order_status_changed' && !finished) {
-        if (refreshTimer) {
-            window.clearTimeout(refreshTimer);
-            refreshTimer = null;
-        }
-        loadTrackingPage();
-    }
-    if (finished) stopEvents();
-});
+if (trackingToken) {
+    stopEvents = subscribeEvents((ev) => {
+        if (
+            ['order_status_changed', 'order_paid'].includes(ev.type)
+            && !finished
+        ) {
+            if (refreshTimer) {
+                window.clearTimeout(refreshTimer);
+                refreshTimer = null;
+            }
 
+            loadTrackingPage();
+        }
+
+        if (finished) {
+            stopEvents?.();
+        }
+    }, { token: trackingToken });
+
+    // Handle the case where tracking finished before the subscription was created.
+    if (finished) {
+        stopEvents();
+    }
+}

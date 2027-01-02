@@ -1,3 +1,4 @@
+
 """F1: customer order tracking, cancellation, and preparation-time estimate."""
 from uuid import UUID
 import unicodedata
@@ -5,7 +6,7 @@ import unicodedata
 from fastapi import APIRouter, HTTPException
 
 from app.db import cursor
-from app.order_status import CLIENT, change_status
+from app.order_status import CLIENT, change_status, publish_status_event
 
 router = APIRouter(prefix="/api/suivi", tags=["suivi"])
 
@@ -31,12 +32,7 @@ def _normaliser_categorie(value: str | None) -> str:
 
 
 def _temps_sur_postes_paralleles(durees: list[int], capacite: int) -> int:
-    """Estimate the completion time using identical parallel preparation slots.
-
-    Long jobs are assigned first to the currently least-loaded slot. This is a
-    lightweight scheduling heuristic; it avoids multiplying the time of items
-    that can be prepared at the same time.
-    """
+    """Estimate completion time using identical parallel preparation slots."""
     if not durees:
         return 0
 
@@ -54,13 +50,7 @@ def _temps_sur_postes_paralleles(durees: list[int], capacite: int) -> int:
 
 
 def calculer_temps_attente(cur, commande_id: int) -> int:
-    """Estimate order preparation time with separate food and drink capacities.
-
-    Up to five food units and four drink units can be prepared simultaneously.
-    Drinks are recognized by the category named "Boissons" (case-insensitive).
-    Food and drink stations work in parallel, so the order estimate is the
-    slower of the two station completion times.
-    """
+    """Estimate preparation time with separate food and drink capacities."""
     cur.execute(
         """SELECT c.nom AS categorie, p.temps_preparation, lc.quantite
            FROM lignes_commande AS lc
@@ -72,6 +62,7 @@ def calculer_temps_attente(cur, commande_id: int) -> int:
 
     temps_plats = []
     temps_boissons = []
+
     for line in cur.fetchall():
         destination = (
             temps_boissons
@@ -89,7 +80,6 @@ def calculer_temps_attente(cur, commande_id: int) -> int:
         temps_boissons, capacite=CAPACITE_BOISSONS_EN_PARALLELE
     )
 
-    # Food and drinks are assumed to be prepared at the same time.
     return max(attente_plats, attente_boissons)
 
 
@@ -106,6 +96,7 @@ def obtenir_temps_attente(token: str):
             (token,),
         )
         order = cur.fetchone()
+
         if not order:
             raise HTTPException(status_code=404, detail="Commande introuvable")
 
@@ -128,9 +119,15 @@ def annuler_commande_client(token: str):
             (token,),
         )
         order = cur.fetchone()
+
         if not order:
             raise HTTPException(status_code=404, detail="Commande introuvable")
 
-        # change_status locks the row, checks that it is still "recue", and
-        # automatically marks an online payment as refunded when appropriate.
-        return change_status(cur, order["id"], "annulee", CLIENT)
+        # change_status locks the row and checks that it is still "recue".
+        # It also handles an online payment refund when appropriate.
+        result = change_status(cur, order["id"], "annulee", CLIENT)
+
+    # The cursor context has exited: the database transaction is committed.
+    publish_status_event(result)
+
+    return result

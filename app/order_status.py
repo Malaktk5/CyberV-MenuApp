@@ -1,4 +1,3 @@
-
 """Centralizes order status changes and validates them before updating the database.
 
 Kitchen, dining room, cashier, and customer actions should call
@@ -9,6 +8,7 @@ import logging
 
 import psycopg2.errors as pgerr
 from fastapi import HTTPException
+
 from app.routers.ws import publish_event
 
 
@@ -59,6 +59,9 @@ def change_status(cur, order_id: int, new_status: str, actor: dict) -> dict:
         }
 
     Cancelling an online-paid order also marks its payment as refunded.
+
+    The caller must publish the returned event only after its transaction
+    has successfully committed.
     """
 
     if new_status not in {target for _, target in TRANSITIONS}:
@@ -162,7 +165,6 @@ def change_status(cur, order_id: int, new_status: str, actor: dict) -> dict:
     row = cur.fetchone()
     row["ancien_statut"] = order["statut"]
 
-    # Log the transition without exposing internal employee identifiers.
     logger.info(
         "Order status changed order_id=%s old_status=%s "
         "new_status=%s actor_role=%s",
@@ -172,12 +174,16 @@ def change_status(cur, order_id: int, new_status: str, actor: dict) -> dict:
         actor.get("role"),
     )
 
+    return row
+
+
+def publish_status_event(order: dict) -> None:
+    """Publish a status change after the database transaction has committed."""
     publish_event(
         "order_status_changed",
-        id=row["id"],
-        numero=row["numero"],
-        ancien_statut=row["ancien_statut"],
-        statut=row["statut"],
+        id=order["id"],
+        numero=order["numero"],
+        ancien_statut=order["ancien_statut"],
+        statut=order["statut"],
+        paiement_statut=order["paiement_statut"],
     )
-
-    return row

@@ -1,3 +1,4 @@
+
 import { api } from '../shared/api.js';
 import { staffPage } from '../shared/staff.js';
 import { da, esc, toast } from '../shared/utils.js';
@@ -149,11 +150,15 @@ async function loadTables() {
 }
 
 document.getElementById('crefresh').onclick = loadOrders;
+
 loadOrders();
 loadTables();
-subscribeEvents((ev) => {
+
+const stopEvents = subscribeEvents((ev) => {
     if (['order_created', 'order_status_changed', 'order_paid'].includes(ev.type)) {
         loadOrders();
     }
 });
-setInterval(loadOrders, 30000); // safety net if the WebSocket is down
+
+// Fallback: refresh every 5 seconds if the WebSocket is unavailable.
+setInterval(loadOrders, 5000);

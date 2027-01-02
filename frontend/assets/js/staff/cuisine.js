@@ -1,3 +1,4 @@
+
 import { api } from '../shared/api.js';
 import { staffPage } from '../shared/staff.js';
 import { esc } from '../shared/utils.js';
@@ -115,10 +116,15 @@ async function loadOrders() {
 }
 
 document.getElementById('krefresh').onclick = loadOrders;
+
 loadOrders();
-subscribeEvents((ev) => {
+
+// Refresh immediately when another screen changes an order.
+const stopEvents = subscribeEvents((ev) => {
     if (ev.type === 'order_created' || ev.type === 'order_status_changed') {
         loadOrders();
     }
 });
-setInterval(loadOrders, 30000); // filet de sécurité si le WebSocket est coupé
+
+// HTTP fallback if the WebSocket connection is unavailable.
+setInterval(loadOrders, 5000);
