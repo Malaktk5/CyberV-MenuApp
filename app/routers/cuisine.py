@@ -1,10 +1,11 @@
+
 """F2: kitchen order screen."""
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
 from app.db import cursor
-from app.order_status import change_status
+from app.order_status import change_status, publish_status_event
 from app.security import require_role
 
 router = APIRouter(prefix="/api/cuisine", tags=["cuisine"])
@@ -59,5 +60,11 @@ def update_kitchen_status(order_id: int, body: StatusPayload, user=COOK_ONLY):
     """Fait passer une commande de reçue -> en_preparation -> prete."""
     if body.statut not in ("en_preparation", "prete"):
         raise HTTPException(422, "Transition non autorisée depuis la cuisine")
+
     with cursor() as cur:
-        return change_status(cur, order_id, body.statut, user)
+        result = change_status(cur, order_id, body.statut, user)
+
+    # Publish only after the database transaction has committed.
+    publish_status_event(result)
+
+    return result

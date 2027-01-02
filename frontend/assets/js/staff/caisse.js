@@ -26,6 +26,7 @@ const STATUTS = {
 
 let orders = [];
 
+// Build the HTML for one order card.
 function renderOrder(order) {
     const unpaid = order.paiement_statut === 'en_attente';
     const where = order.mode === 'sur_place'
@@ -68,6 +69,7 @@ function renderOrder(order) {
     `;
 }
 
+// Build a column containing a list of orders.
 function renderColumn(title, list, emptyText) {
     return `
         <section class="kcol">
@@ -82,6 +84,7 @@ function renderColumn(title, list, emptyText) {
     `;
 }
 
+// Fetch the latest orders and refresh the screen.
 async function loadOrders() {
     try {
         const data = await api('/api/caisse/commandes');
@@ -102,6 +105,7 @@ async function loadOrders() {
     }
 }
 
+// Return the confirmation message for the selected action.
 function confirmationText(action, order) {
     if (action === 'paiement') {
         return `Confirmer l'encaissement de ${da(order.total)} pour ${order.numero} ?`;
@@ -135,6 +139,7 @@ board.addEventListener('click', async (event) => {
     await loadOrders();
 });
 
+// Fetch and render the current restaurant tables.
 async function loadTables() {
     const tables = await api('/api/staff/qr/tables', 'GET', undefined, { quiet: true }).catch(() => []);
 
@@ -149,11 +154,15 @@ async function loadTables() {
 }
 
 document.getElementById('crefresh').onclick = loadOrders;
+
 loadOrders();
 loadTables();
-subscribeEvents((ev) => {
+
+const stopEvents = subscribeEvents((ev) => {
     if (['order_created', 'order_status_changed', 'order_paid'].includes(ev.type)) {
         loadOrders();
     }
 });
-setInterval(loadOrders, 30000); // safety net if the WebSocket is down
+
+// Fallback: refresh every 5 seconds if the WebSocket is unavailable.
+setInterval(loadOrders, 5000);
