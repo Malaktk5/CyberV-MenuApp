@@ -1,4 +1,3 @@
-
 import { api } from '../shared/api.js';
 import { staffPage } from '../shared/staff.js';
 import { esc } from '../shared/utils.js';
@@ -18,6 +17,7 @@ const STATUTS = {
     en_preparation: 'En préparation',
 };
 
+// Build the HTML for one order card.
 function renderOrder(order) {
     const isNew = order.statut === 'recue';
     const tableInfo = order.table_numero ? ` · Table ${order.table_numero}` : '';
@@ -63,6 +63,7 @@ function renderOrder(order) {
     `;
 }
 
+// Fetch the latest orders and refresh the screen.
 async function loadOrders() {
     try {
         const orders = await api('/api/cuisine/commandes');

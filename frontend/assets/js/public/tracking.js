@@ -1,4 +1,3 @@
-
 import { da, esc } from '../shared/utils.js';
 import { subscribeEvents } from '../shared/ws.js';
 
@@ -25,6 +24,7 @@ let finished = false;
 let cancelError = '';
 let stopEvents = null;
 
+// Format the order mode and table information for display.
 function orderModeLabel(order) {
     if (order.mode === 'sur_place') {
         return `Sur place · table ${order.table_numero}`;
@@ -33,6 +33,7 @@ function orderModeLabel(order) {
     return 'À emporter';
 }
 
+// Return the customer-facing payment status label.
 function paymentLabel(order) {
     if (order.paiement_statut === 'rembourse') {
         return 'Paiement en ligne remboursé';
@@ -53,6 +54,7 @@ function paymentLabel(order) {
     return 'À régler en espèces';
 }
 
+// Render the order progress steps and current status.
 function renderStatusFlow(flow, currentStatus) {
     const currentIndex = flow.findIndex(([status]) => status === currentStatus);
 
@@ -71,6 +73,7 @@ function renderStatusFlow(flow, currentStatus) {
         .join('');
 }
 
+// Render the items belonging to the tracked order.
 function renderOrderLines(order) {
     return order.lignes
         .map((line) => `
@@ -87,6 +90,7 @@ function renderOrderLines(order) {
         .join('');
 }
 
+// Send an HTTP request and return its JSON response or raise an error.
 async function requestJson(url, options = {}) {
     const response = await fetch(url, options);
     const data = await response.json().catch(() => null);
@@ -100,6 +104,7 @@ async function requestJson(url, options = {}) {
     return data;
 }
 
+// Fetch the customer-visible preparation-time estimate.
 async function loadWaitTime() {
     if (!trackingToken) {
         return null;
@@ -115,6 +120,7 @@ async function loadWaitTime() {
     }
 }
 
+// Submit a customer cancellation and refresh the tracking page.
 async function cancelOrder(button) {
     if (cancelInProgress) {
         return;
@@ -145,6 +151,7 @@ async function cancelOrder(button) {
     }
 }
 
+// Fetch and render order tracking, then schedule polling when needed.
 async function loadTrackingPage() {
     if (loading || finished) {
         return;

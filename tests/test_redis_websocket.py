@@ -1,4 +1,3 @@
-
 """Tests Redis Pub/Sub -> WebSocket : diffusion et isolation des commandes clients."""
 
 import json
@@ -14,11 +13,13 @@ from tests.ws_utils import deadline, get_redis, receive_until
 
 @pytest.fixture
 def client():
+    """Create a FastAPI test client."""
     return TestClient(app)
 
 
 @pytest.fixture
 def r():
+    """Provide a Redis client and close it after the test."""
     redis_client = get_redis()
     yield redis_client
     redis_client.close()
@@ -33,6 +34,7 @@ def wait_ready(ws):
 
 
 def test_message_published_in_redis_reaches_staff(login_as, r):
+    """Verify that Redis messages reach an authenticated staff connection."""
     staff = login_as("serveur")
     message = f"redis-{uuid.uuid4().hex}"
 
@@ -46,6 +48,7 @@ def test_message_published_in_redis_reaches_staff(login_as, r):
 
 
 def test_json_payload_is_forwarded_unchanged(login_as, r):
+    """Verify that JSON event payloads are forwarded unchanged."""
     staff = login_as("serveur")
     payload = json.dumps(
         {
@@ -70,6 +73,7 @@ def test_json_payload_is_forwarded_unchanged(login_as, r):
 
 
 def test_messages_arrive_in_publication_order(login_as, r):
+    """Verify that messages preserve Redis publication order."""
     staff = login_as("serveur")
     tag = uuid.uuid4().hex
     messages = [f"{tag}-{i}" for i in range(3)]
@@ -87,6 +91,7 @@ def test_messages_arrive_in_publication_order(login_as, r):
 
 
 def test_message_reaches_every_connected_staff_client(login_as, r):
+    """Verify that each connected staff client receives broadcasts."""
     staff1 = login_as("serveur")
     staff2 = login_as("gerant")
     message = f"multi-{uuid.uuid4().hex}"
@@ -103,6 +108,7 @@ def test_message_reaches_every_connected_staff_client(login_as, r):
 
 
 def test_customer_receives_own_order_event(make_order, client, r):
+    """Verify that a customer receives events for their own order."""
     order = make_order()
     payload = json.dumps(
         {
@@ -126,6 +132,7 @@ def test_customer_receives_own_order_event(make_order, client, r):
 def test_customer_does_not_receive_another_order_event(
     make_order, client, r
 ):
+    """Verify that customer connections cannot receive another order’s events."""
     customer_order = make_order()
     another_order = make_order()
 
@@ -163,6 +170,7 @@ def test_customer_does_not_receive_another_order_event(
 
 
 def test_customer_does_not_receive_staff_only_events(make_order, client, r):
+    """Verify that customer connections do not receive staff-only events."""
     order = make_order()
 
     staff_event = json.dumps(
@@ -196,6 +204,7 @@ def test_customer_does_not_receive_staff_only_events(make_order, client, r):
 
 
 def test_invalid_customer_token_is_rejected(client):
+    """Verify that an invalid customer tracking token is rejected."""
     with pytest.raises(Exception):
         with client.websocket_connect(
             "/ws?token=not-a-valid-token"

@@ -1,4 +1,3 @@
-
 """Tests de la route WebSocket /ws : authentification, ping/pong et déconnexion."""
 
 import time

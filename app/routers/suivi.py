@@ -1,4 +1,3 @@
-
 """F1: customer order tracking, cancellation, and preparation-time estimate."""
 from uuid import UUID
 import unicodedata

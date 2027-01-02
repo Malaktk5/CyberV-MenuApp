@@ -188,4 +188,5 @@ TEST_PAGE = """<!DOCTYPE html>
 
 @router.get("/ws-test", response_class=HTMLResponse)
 def ws_test_page():
+    """Serve the public WebSocket test page."""
     return TEST_PAGE.replace("__WS_URL__", os.getenv("WS_PUBLIC_URL", ""))

@@ -1,4 +1,3 @@
-
 import { api } from '../shared/api.js';
 import { staffPage } from '../shared/staff.js';
 import { da, esc, toast } from '../shared/utils.js';
@@ -27,6 +26,7 @@ const STATUTS = {
 
 let orders = [];
 
+// Build the HTML for one order card.
 function renderOrder(order) {
     const unpaid = order.paiement_statut === 'en_attente';
     const where = order.mode === 'sur_place'
@@ -69,6 +69,7 @@ function renderOrder(order) {
     `;
 }
 
+// Build a column containing a list of orders.
 function renderColumn(title, list, emptyText) {
     return `
         <section class="kcol">
@@ -83,6 +84,7 @@ function renderColumn(title, list, emptyText) {
     `;
 }
 
+// Fetch the latest orders and refresh the screen.
 async function loadOrders() {
     try {
         const data = await api('/api/caisse/commandes');
@@ -103,6 +105,7 @@ async function loadOrders() {
     }
 }
 
+// Return the confirmation message for the selected action.
 function confirmationText(action, order) {
     if (action === 'paiement') {
         return `Confirmer l'encaissement de ${da(order.total)} pour ${order.numero} ?`;
@@ -136,6 +139,7 @@ board.addEventListener('click', async (event) => {
     await loadOrders();
 });
 
+// Fetch and render the current restaurant tables.
 async function loadTables() {
     const tables = await api('/api/staff/qr/tables', 'GET', undefined, { quiet: true }).catch(() => []);
 

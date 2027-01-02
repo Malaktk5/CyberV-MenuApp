@@ -1,4 +1,3 @@
-
 /**
  * Subscribe to live backend events over WebSocket (/ws) with automatic reconnect.
  *
@@ -7,6 +6,7 @@
  *
  * Returns a cleanup function that closes the socket without reconnecting.
  */
+// Open an authenticated WebSocket subscription and return its cleanup function.
 export function subscribeEvents(onEvent, options = {}) {
     const proto = location.protocol === 'https:' ? 'wss://' : 'ws://';
 
@@ -24,6 +24,7 @@ export function subscribeEvents(onEvent, options = {}) {
     let timer = null;
     let closed = false;
 
+    // Create the WebSocket connection and configure message and reconnect handlers.
     function connect() {
         if (closed) return;
 
